@@ -1,0 +1,66 @@
+"""The content of a file, in pieces that do not depend on the format: each format knows how to write them."""
+from dataclasses import dataclass, field
+from typing import Any, Iterable, Optional, Union
+
+from .data import Column
+
+
+@dataclass
+class Heading:
+    """A title. `level` 1 is the main one, 2 a section, 3 and more a minor one (each format decides how to show it)."""
+    text: Any
+    level: int = 1
+
+
+@dataclass
+class Text:
+    """
+    A text that is already made, written as it is (its line breaks are kept). A line break at its end is not
+    doubled when the file ends with one, and an empty text writes nothing.
+    """
+    text: Any
+
+
+@dataclass
+class Lines:
+    """One line for each item. `single_line` turns every run of spaces and line breaks of an item into one space."""
+    lines: Iterable[Any]
+    single_line: bool = False
+
+
+@dataclass
+class KeyValues:
+    """
+    A `Name: value` for each pair of a mapping, a dataclass instance (a field shows its `metadata={'title': ...}` and
+    `metadata={'hidden': True}` leaves it out) or a sequence of (name, value) pairs.
+
+    Args:
+        separator: what goes between the name and the value
+        align: starts all the values in the same column
+        skip_empty: leaves out the pairs with no value (None or an empty text)
+    """
+    data: Any
+    separator: str = ': '
+    align: bool = False
+    skip_empty: bool = False
+
+
+@dataclass
+class Table:
+    """
+    Rows under the titles of its columns. A row is a mapping, a dataclass instance or other object (its attributes) or
+    a tuple or list (positions). `columns` are names or `Column`s.
+    """
+    rows: Iterable[Any]
+    columns: Iterable[Union[str, Column]]
+    header: bool = True
+
+
+@dataclass
+class Blank:
+    """Empty space: `count` lines."""
+    count: int = 1
+
+
+Block = Union[Heading, Text, Lines, KeyValues, Table, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Blank)

@@ -1,0 +1,14 @@
+# Credentials
+.env
+upload_pypi.txt
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+
+# Packaging
+build/
+dist/
+*.egg-info/

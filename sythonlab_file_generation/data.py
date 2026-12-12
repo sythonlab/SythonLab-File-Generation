@@ -1,0 +1,71 @@
+"""How the generators read the data they are given: mappings, dataclasses, objects and sequences, in the same way."""
+import dataclasses
+from dataclasses import dataclass
+from typing import Any, Callable, Iterable, List, Mapping, Optional, Tuple, Union
+
+Key = Union[str, int, Callable[[Any], Any]]
+
+
+@dataclass(frozen=True)
+class Column:
+    """
+    A column of a table: where its value comes from and how it is shown. The formats that have columns (text, and
+    the ones that will come) all read this same description.
+
+        Column('name', 'Passenger')                         # the value of row['name'] / row.name
+        Column('amount', 'Total', align='right')
+        Column(lambda row: row.first + ' ' + row.last, 'Full name')
+        Column('born', 'Born', format=lambda value: f'{value:%d-%b-%Y}')
+
+    Args:
+        key: the name of the key or attribute, the position in a tuple or list, or a function of the row
+        title: the heading, `key` when it is a name and none is given
+        align: 'left' (default), 'right' or 'center'
+        format: a function of the value that returns what to show, instead of the default text of the value
+    """
+    key: Key
+    title: Optional[str] = None
+    align: str = 'left'
+    format: Optional[Callable[[Any], Any]] = None
+
+    def __post_init__(self):
+        if self.align not in ('left', 'right', 'center'):
+            raise ValueError(f"align must be 'left', 'right' or 'center', not {self.align!r}")
+
+    @property
+    def heading(self) -> str:
+        if self.title is not None:
+            return str(self.title)
+        return str(self.key) if isinstance(self.key, (str, int)) else ''
+
+
+def columns_of(columns: Iterable[Union[str, Column]]) -> List[Column]:
+    """The columns given as `Column` or as plain names, all as `Column`."""
+    result = [column if isinstance(column, Column) else Column(column) for column in columns]
+    if not result:
+        raise ValueError('At least one column is needed')
+    return result
+
+
+def value_of(row: Any, key: Key) -> Any:
+    """The value of `key` in a row: a function of it, a key of a mapping, a position of a tuple or an attribute."""
+    if callable(key):
+        return key(row)
+    if isinstance(row, Mapping):
+        return row.get(key)
+    if isinstance(key, int) and isinstance(row, (tuple, list)):
+        return row[key] if -len(row) <= key < len(row) else None
+    return getattr(row, str(key), None)
+
+
+def pairs_of(data: Any) -> List[Tuple[str, Any]]:
+    """
+    The (name, value) pairs of a mapping, a dataclass instance or a sequence of pairs. A dataclass field is shown with
+    its `metadata={'title': '...'}` when it has one, and left out with `metadata={'hidden': True}`.
+    """
+    if dataclasses.is_dataclass(data) and not isinstance(data, type):
+        return [(str(field.metadata.get('title', field.name)), getattr(data, field.name))
+                for field in dataclasses.fields(data) if not field.metadata.get('hidden')]
+    if isinstance(data, Mapping):
+        return [(str(name), value) for name, value in data.items()]
+    return [(str(name), value) for name, value in data]

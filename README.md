@@ -1,0 +1,167 @@
+# Sython Lab File Generation
+
+Files built from the data you already have. You tell a `FileGenerator` the **format**, the **title** and the
+**content**; it writes the file. Your code decides *what* goes in the file, the library decides *how* it is written.
+
+- **Text** (`.txt`): lines, `Name: value` blocks and aligned tables, with the encoding, BOM and line breaks you need.
+- **Coming, one format at a time**: JSON, ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
+  Each one installs on its own, so a project that only writes text files does not carry the others.
+
+```bash
+pip install sythonlab-file-generation
+```
+
+Python 3.9+. The text format has no dependencies.
+
+## FileGenerator
+
+```python
+from sythonlab_file_generation import FileFormat, FileGenerator, Heading, KeyValues, Table, Blank, Column
+
+generator = FileGenerator(
+    FileFormat.TXT,                                     # the format: a FileFormat (or its name, "txt")
+    [                                                   # the content: a block, a text or a list of them
+        Heading("Report"),
+        KeyValues({"Vendor": "Ana", "Phone": None}, align=True),
+        Blank(),
+        Table(rows, ["name", Column("total", "Total", align="right")]),
+    ],
+    title="Report",                                     # the title of the document
+    filename="report",                                  # the extension of the format is added if it is missing
+    empty="-",                                          # the options of the format
+)
+
+generator.build()          # a GeneratedFile (below)
+generator.to_bytes()       # the bytes
+generator.to_buffer()      # a BytesIO at its start
+generator.save("/tmp")     # writes /tmp/report.txt and returns its Path (or give the full path of the file)
+```
+
+```
+Report
+======
+Vendor: Ana
+Phone:  -
+
+name        Total
+---------  ------
+Ana Pérez  1250.5
+Luis            9
+```
+
+- `title`: the title of the document. A format that has one shows it (in a text file, with `show_title=True`), and it
+  names the file when there is no `filename`.
+- `filename`: the name; the extension of the format is added when it does not end with it. It is made safe (no folders
+  or reserved characters).
+- `add(*blocks)` adds more content before generating; the same generator can be generated again.
+
+### The content: blocks
+
+The blocks do not depend on the format: the same content will be an Excel sheet or a PDF table when those formats come.
+
+| Block | |
+|---|---|
+| `Heading(text, level=1)` | a title; level 1 is the main one, 2 a section, 3 and more a minor one |
+| `Text(text)` | a text that is already made, written as it is (its line breaks are kept; the one at its end is not doubled) |
+| `Lines(lines, single_line=False)` | a line for each item; `single_line` turns every run of spaces and line breaks of an item into one space, for a value that has to stay in its line |
+| `KeyValues(data, separator=": ", align=False, skip_empty=False)` | a `Name: value` for each pair of a mapping, a dataclass instance or a list of (name, value) |
+| `Table(rows, columns, header=True)` | rows under the titles of the columns |
+| `Blank(count=1)` | empty lines |
+
+A string given as content is a `Text`, alone or inside the list, so a text that is already made needs no block:
+
+```python
+FileGenerator("txt", report_text, filename="report").save("/tmp")
+FileGenerator("txt", ["Header line", Table(rows, ["name"]), "Footer line"])
+```
+
+A dataclass works as the data of `KeyValues`; a field can have a title and be hidden:
+
+```python
+@dataclass
+class Passenger:
+    name: str
+    passport: str = field(default="", metadata={"title": "Passport number"})
+    secret: str = field(default="", metadata={"hidden": True})
+
+FileGenerator("txt", KeyValues(Passenger("Ana", "A1")), filename="passenger").build().text
+# name: Ana
+# Passport number: A1
+```
+
+A row of a `Table` is a dict, a dataclass, any object (its attributes) or a tuple or list (positions). Columns are
+names or `Column(key, title, align, format)`; the key can also be a position or a function of the row:
+
+```python
+Column("born", "Born", format=lambda value: f"{value:%d-%b-%Y}")
+Column(lambda row: f"{row.first} {row.last}", "Full name")
+Column(2, "Total", align="right")        # the third item of a tuple
+```
+
+Columns of a text file are aligned by what is shown: wide characters take two places and accents none.
+
+### Options of the text format
+
+| Option | Default | |
+|---|---|---|
+| `encoding` | `"utf-8"` | any Python codec; a character it cannot hold raises instead of being lost |
+| `bom` | `False` | writes the UTF-8 byte order mark, which some Windows programs need to read the accents |
+| `newline` | `"\n"` | `"\r\n"` for Windows; line breaks inside the content are converted to it |
+| `trailing_newline` | `True` | ends the file with a line break |
+| `empty` | `""` | what to show for a missing value (None) |
+| `date_format` | `"%Y-%m-%d"` | how a date is shown |
+| `datetime_format` | `"%Y-%m-%d %H:%M"` | how a date and time is shown |
+| `show_title` | `False` | writes the title of the document on top |
+
+An unknown option is a `TypeError`, not silently ignored.
+
+## The result: `GeneratedFile`
+
+```python
+file = generator.build()
+
+file.content        # the bytes
+file.filename       # 'report.txt'
+file.content_type   # 'text/plain; charset=utf-8'
+file.text           # the content as text (only for the text formats)
+file.size           # bytes
+file.stream()       # a new BytesIO with the content
+file.save("/tmp")   # writes it (a folder or a full path) and returns its Path
+```
+
+## Django
+
+```bash
+pip install "sythonlab-file-generation[django]"      # Django 3.2 or later
+```
+
+`DjangoFileGenerator` is a `FileGenerator` that also answers with the file, so the view needs no `HttpResponse`, content
+type or `Content-Disposition`:
+
+```python
+from sythonlab_file_generation import FileFormat, Lines
+from sythonlab_file_generation.contrib.django import DjangoFileGenerator, Disposition
+
+def export(request):
+    generator = DjangoFileGenerator(FileFormat.TXT, Lines(lines), filename="paths")
+    return generator.response()                       # a download (attachment), the default
+    return generator.response(Disposition.INLINE)     # shown by the browser (text, PDF, images)
+    return generator.response(status=201)
+```
+
+The response is a `FileResponse` with the content type of the file, its `Content-Length` and its name in
+`Content-Disposition`, encoded when it has accents or other non-ASCII characters.
+
+Without Django: `file.content` and `file.content_type` are what any framework needs.
+
+## The formats
+
+`FileFormat` has the formats the library can generate (today `FileFormat.TXT`); the generator also takes their names
+(`"txt"`), but the enum is what an editor completes and a typo cannot get past.
+
+## Development
+
+```bash
+python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
