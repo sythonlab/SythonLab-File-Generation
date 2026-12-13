@@ -1,8 +1,8 @@
 """Sython Lab File Generation: files built from plain data structures or dataclasses, in one call."""
 from importlib import metadata
 
-from .blocks import (Blank, Contact, Data, Directory, Entry, Heading, Html, KeyValues, Lines, PageBreak, Pdf, Table,
-                     Text)
+from .blocks import (Blank, Contact, Data, Directory, Entry, Heading, Html, KeyValues, Lines, PageBreak, Pdf, Sheet,
+                     Table, Text)
 from .data import Column
 from .files import GeneratedFile, safe_filename
 from .formats import FileFormat
@@ -15,4 +15,5 @@ except metadata.PackageNotFoundError:  # running from a checkout that is not ins
     __version__ = '0.0.0'
 
 __all__ = ['Blank', 'Column', 'Contact', 'Data', 'Directory', 'Entry', 'FileFormat', 'FileGenerator', 'GeneratedFile',
-           'Heading', 'Html', 'KeyValues', 'Lines', 'PageBreak', 'Pdf', 'Table', 'Text', 'Watermark', 'safe_filename']
+           'Heading', 'Html', 'KeyValues', 'Lines', 'PageBreak', 'Pdf', 'Sheet', 'Table', 'Text', 'Watermark',
+           'safe_filename']

@@ -152,6 +152,17 @@ class Pdf:
 
 
 @dataclass
+class Sheet:
+    """
+    A sheet of a workbook (Excel): its name and what goes in it. What is not inside a `Sheet` goes in the first one.
+
+        Sheet('Passengers', [Heading('Passengers'), Table(rows, columns)])
+    """
+    name: str
+    content: Any = ()
+
+
+@dataclass
 class PageBreak:
     """The text that follows starts on a new page (PDF)."""
 
@@ -162,5 +173,7 @@ class Blank:
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, PageBreak, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, PageBreak, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, PageBreak,
+              Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, PageBreak,
+               Blank)

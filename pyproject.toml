@@ -11,7 +11,7 @@ requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "José Angel Alvarez Abraira", email = "sythonlab@gmail.com" }]
-keywords = ["files", "export", "txt", "pdf", "zip", "report", "generation"]
+keywords = ["files", "export", "txt", "pdf", "excel", "xlsx", "zip", "report", "generation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -29,8 +29,9 @@ dependencies = []
 
 [project.optional-dependencies]
 django = ["Django>=3.2"]
+excel = ["XlsxWriter>=3.0"]
 pdf = ["weasyprint>=68; python_version >= '3.10'", "pypdf[crypto]>=6"]
-dev = ["pytest>=7", "Django>=3.2", "weasyprint>=68; python_version >= '3.10'", "pypdf[crypto]>=6"]
+dev = ["pytest>=7", "openpyxl>=3", "XlsxWriter>=3.0", "Django>=3.2", "weasyprint>=68; python_version >= '3.10'", "pypdf[crypto]>=6"]
 
 [tool.setuptools.packages.find]
 include = ["sythonlab_file_generation*"]

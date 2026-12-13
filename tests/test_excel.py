@@ -1,0 +1,115 @@
+import datetime
+import io
+from decimal import Decimal
+
+import pytest
+from openpyxl import load_workbook
+
+from sythonlab_file_generation import (Blank, Column, Data, FileFormat, FileGenerator, Heading, KeyValues, Lines, Sheet,
+                                       Table, Text)
+
+
+def generate(content, **options):
+    return FileGenerator(FileFormat.EXCEL, content, filename='report', **options).build()
+
+
+def workbook(file):
+    return load_workbook(io.BytesIO(file.content))
+
+
+def values(sheet):
+    return [[cell.value for cell in row] for row in sheet.iter_rows()]
+
+
+def test_a_table_is_a_header_and_a_row_per_item():
+    file = generate(Table([{'name': 'Ana', 'age': 3}, {'name': 'Luis', 'age': 4}], [Column('name', 'Passenger'), 'age']), title='People')
+    assert file.filename == 'report.xlsx'
+    assert file.content_type == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    sheet = workbook(file)['People']
+    assert values(sheet) == [['Passenger', 'age'], ['Ana', 3], ['Luis', 4]]
+    assert sheet['A1'].font.bold and sheet['A1'].fill.fgColor.rgb.endswith('B4C7DC')
+    assert sheet['A1'].alignment.horizontal == 'center'
+
+
+def test_numbers_dates_and_empty_values_keep_their_type():
+    table = Table([[Decimal('12.5'), datetime.datetime(2026, 1, 2, 15, 30), datetime.date(2026, 1, 2), None, True]],
+                  [Column(0, 'n', number_format='$#,##0.00'), Column(1, 'dt'), Column(2, 'd'), Column(3, 'x'),
+                   Column(4, 'b')])
+    row = workbook(generate(table))['report'][2]
+    assert row[0].value == 12.5 and row[0].number_format == '$#,##0.00'
+    assert row[1].value == datetime.datetime(2026, 1, 2, 15, 30) and row[1].number_format == 'dd-mm-yyyy hh:mm AM/PM'
+    assert row[2].value == datetime.datetime(2026, 1, 2) and row[2].number_format == 'dd-mm-yyyy'
+    assert row[3].value is None
+    assert workbook(generate(Table([['']], [0])))['report']['A2'].value is None
+    assert row[4].value is True
+
+
+def test_a_text_that_looks_like_a_formula_stays_a_text():
+    sheet = workbook(generate(Table([['=1+1', '@SUM(A1)']], [0, 1])))['report']
+    assert sheet['A2'].value == '=1+1' and sheet['A2'].data_type == 's'
+
+
+def test_column_format_alignment_and_width():
+    table = Table([{'a': 1}], [Column('a', 'A', align='center', width=40, format=lambda v: f'#{v}')])
+    sheet = workbook(generate(table))['report']
+    assert sheet['A2'].value == '#1' and sheet['A2'].alignment.horizontal == 'center'
+    assert abs(sheet.column_dimensions['A'].width - 40) < 1
+
+
+def test_columns_are_fitted_to_their_content():
+    sheet = workbook(generate(Table([['x' * 20, 'y']], [Column(0, 'short'), Column(1, 'other')])))['report']
+    assert sheet.column_dimensions['A'].width > sheet.column_dimensions['B'].width
+    wide = workbook(generate(Table([['x' * 200]], [0]), max_width=30))['report']
+    assert abs(wide.column_dimensions['A'].width - 30) < 1
+
+
+def test_a_heading_spans_the_table_that_follows_it():
+    sheet = workbook(generate([Heading('Users'), Table([[1, 2, 3]], ['a', 'b', 'c'])]))['report']
+    assert 'A1:C1' in [str(item) for item in sheet.merged_cells.ranges]
+    assert values(sheet)[0][0] == 'Users' and values(sheet)[1] == ['a', 'b', 'c']
+    alone = workbook(generate(Heading('Only')))['report']
+    assert alone['A1'].value == 'Only' and not alone.merged_cells.ranges
+
+
+def test_key_values_lines_text_and_blank():
+    sheet = workbook(generate([KeyValues({'Name': 'Ana', 'Empty': None}, skip_empty=True), Blank(),
+                               Lines(['a  b', 'c'], single_line=True), Text('x\ny')]))['report']
+    assert values(sheet) == [['Name', 'Ana'], [None, None], ['a b', None], ['c', None], ['x', None], ['y', None]]
+    assert sheet['A1'].font.bold
+
+
+def test_sheets_get_a_valid_unique_name():
+    file = generate([Sheet('Sales: 2026/Q1', Lines(['a'])), Sheet('Sales: 2026/Q1', Lines(['b'])),
+                     Sheet('x' * 40, Lines(['c']))])
+    names = workbook(file).sheetnames
+    assert names == ['Sales  2026 Q1', 'Sales  2026 Q1 (2)', 'x' * 31]
+
+
+def test_what_comes_before_the_first_sheet_goes_in_the_default_one():
+    book = workbook(generate([Lines(['first']), Sheet('Other', Lines(['second']))], sheet_name='Main'))
+    assert book.sheetnames == ['Main', 'Other']
+    assert book['Main']['A1'].value == 'first' and book['Other']['A1'].value == 'second'
+
+
+def test_freeze_autofilter_border_and_colors():
+    file = generate(Table([[1]], ['a']), freeze_header=True, autofilter=True, header_color='#FF0000', border=False)
+    sheet = workbook(file)['report']
+    assert sheet.freeze_panes == 'A2' and sheet.auto_filter.ref == 'A1:A2'
+    assert sheet['A1'].fill.fgColor.rgb.endswith('FF0000') and sheet['A1'].border.left.style is None
+
+
+def test_a_workbook_with_nothing_has_one_empty_sheet():
+    assert workbook(generate([], title='Empty')).sheetnames == ['Empty']
+
+
+def test_unknown_option_and_blocks_it_cannot_write():
+    with pytest.raises(TypeError):
+        generate(Lines(['a']), password='x')
+    with pytest.raises(ValueError):
+        generate(Data({'a': 1}))
+
+
+def test_by_name_and_properties():
+    file = FileGenerator('xlsx', Lines(['a']), title='Report', author='Ana').build()
+    assert file.filename == 'Report.xlsx'
+    assert workbook(file).properties.creator == 'Ana' and workbook(file).properties.title == 'Report'

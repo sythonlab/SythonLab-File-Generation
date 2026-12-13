@@ -13,6 +13,7 @@ class FileFormat(enum.Enum):
     VCARD = 'vcf'
     ZIP = 'zip'
     PDF = 'pdf'
+    EXCEL = 'xlsx'
 
     @property
     def extension(self) -> str:
@@ -29,6 +30,7 @@ _WRITERS: Dict[FileFormat, Tuple[str, str]] = {
     FileFormat.VCARD: ('sythonlab_file_generation.vcard_format', 'write'),
     FileFormat.ZIP: ('sythonlab_file_generation.zip_format', 'write'),
     FileFormat.PDF: ('sythonlab_file_generation.pdf_format', 'write'),
+    FileFormat.EXCEL: ('sythonlab_file_generation.excel_format', 'write'),
 }
 
 

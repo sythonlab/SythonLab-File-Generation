@@ -8,6 +8,7 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
 - **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
 - **PDF** (`.pdf`): pages from HTML with a header, footer, page numbers and watermark on every page, merging of PDFs.
+- **Excel** (`.xlsx`): sheets made of titles, tables and `Name: value` pairs, with typed cells (numbers, dates), column widths and formats.
 - **ZIP** (`.zip`): files of any other format, or yours, in folders, built in memory.
 - **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
 - **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant) and Word.
@@ -65,7 +66,7 @@ Luis            9
 
 ### The content: blocks
 
-The blocks do not depend on the format: the same content will be an Excel sheet when that format comes.
+The blocks do not depend on the format: the same content can be a text, an Excel sheet or a PDF.
 
 | Block | |
 |---|---|
@@ -76,6 +77,7 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
 | `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
 | `Directory(path, name='')` | every file of a folder, for an archive (ZIP) |
+| `Sheet(name, content)` | a sheet of a workbook (Excel) with its content |
 | `Pdf(source, pages=None, rotate=0)` | a PDF that exists, merged where it is; `PageBreak()` starts a page |
 | `Entry(content, name=None)` | a file of an archive; the ZIP format is made only of these |
 | `Contact(name, ...)` | a contact card; the vCard format is made only of these |
@@ -278,6 +280,35 @@ static finders), and they are the only things a PDF loads besides `data:` URIs: 
 internal address, a `file:` path) is refused, so the HTML of a page cannot make the server request it (pass your own
 `url_fetcher` to change that), and `DjangoFileGenerator(...).response(Disposition.INLINE)` shows the PDF in the browser.
 
+### Excel
+
+```python
+FileGenerator(FileFormat.EXCEL, [
+    Heading('Users'),
+    Table(users, [Column('name', 'Name', width=30), Column('total', 'Total', number_format='$#,##0.00'),
+                  Column('created', 'Created', align='center')]),
+], filename='users', freeze_header=True).response()
+```
+
+A `Table` is a bold, shaded header row and a row for each item; numbers are written as numbers and dates as dates
+(`Column(number_format=...)` says how they look), texts as texts (never as formulas) and `None` as an empty cell. A level
+1 `Heading` spans the columns of the table that follows it. `KeyValues` is the name and the value in two columns, `Lines`
+and `Text` a cell per line, `Blank` empty rows. `Sheet(name, content)` starts a sheet (a name Excel does not accept is
+cleaned and repeated ones are numbered); what comes before the first one goes in the sheet named `sheet_name`, the title or
+the name of the file. A column is as wide as its content (up to `max_width`) unless its `Column` gives a `width`. It
+uses [XlsxWriter](https://xlsxwriter.readthedocs.io): `pip install "sythonlab-file-generation[excel]"`.
+
+| Option | Default | |
+|---|---|---|
+| `sheet_name` | the title | the name of the first sheet |
+| `author` | | the author in the properties of the file |
+| `header_color`, `title_color` | `#B4C7DC`, `#729FCF` | the shading of the headers and of the level 1 titles |
+| `border` | `True` | a thin border on every cell |
+| `date_format`, `datetime_format` | `dd-mm-yyyy`, `dd-mm-yyyy hh:mm AM/PM` | how dates look when the `Column` says nothing |
+| `freeze_header` | `False` | keeps the header of the first table in view |
+| `autofilter` | `False` | filters on that header |
+| `max_width` | `60` | the widest a fitted column gets |
+
 ## The result: `GeneratedFile`
 
 ```python
@@ -331,7 +362,7 @@ Without Django: `file.content` and `file.content_type` are what any framework ne
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML`, `VCARD`, `ZIP` and `PDF`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML`, `VCARD`, `ZIP`, `PDF` and `EXCEL`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development
