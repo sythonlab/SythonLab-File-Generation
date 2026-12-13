@@ -66,10 +66,23 @@ class Data:
 
 
 @dataclass
+class Html:
+    """
+    HTML that is already made, written as it is (a whole document, for a file of the HTML format). Anything with a
+    `__str__` works, like the safe strings of a template engine.
+    """
+    markup: Any
+
+    def render(self) -> str:
+        """The HTML. A block of another source (a template) gives its own."""
+        return str(self.markup)
+
+
+@dataclass
 class Blank:
     """Empty space: `count` lines."""
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Blank)

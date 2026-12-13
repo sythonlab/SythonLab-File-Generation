@@ -8,7 +8,7 @@ from .files import GeneratedFile, safe_filename
 from .formats import FileFormat, file_format, writer_for
 
 
-_NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Blank) or texts, '
+_NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Html, Blank) or texts, '
                 'not {!r}')
 
 
@@ -32,8 +32,8 @@ class FileGenerator:
 
     Args:
         format: the format of the file, as a FileFormat or its name ('txt')
-        content: a block (Heading, Text, Lines, KeyValues, Table, Data, Blank), a text (a string, as a Text block) or a
-            list of them
+        content: a block (Heading, Text, Lines, KeyValues, Table, Data, Html, Blank), a text (a string, as a Text
+            block) or a list of them
         title: the title of the document; the formats that have one show it, and it names the file when `filename` is
             not given
         filename: the name of the file; the extension of the format is added when it does not end with it

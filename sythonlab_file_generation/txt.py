@@ -80,7 +80,7 @@ class TextDocument:
         return self
 
     def text(self, text: Any) -> 'TextDocument':
-        """Adds a text that is already made, as it is: its line breaks are kept and the one at its end is not doubled."""
+        """Adds a text that is already made, as it is: its line breaks are kept; the one at its end is not doubled."""
         text = str(text).replace('\r\n', '\n').replace('\r', '\n')
         if text.endswith('\n'):
             text = text[:-1]

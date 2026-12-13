@@ -1,16 +1,27 @@
 import json
 
+import django
 import pytest
 
 pytest.importorskip('django')
 
 from django.conf import settings
 
+TEMPLATES = {
+    'report.html': ('{% load i18n %}<p>{{ name }}|{% get_current_language as language %}{{ language }}|'
+                    '{% trans "Close" %}</p>'),
+    'csrf.html': '{{ request.path }}',
+}
+
 if not settings.configured:
-    settings.configure()
+    settings.configure(
+        LANGUAGE_CODE='es', USE_I18N=True,
+        TEMPLATES=[{'BACKEND': 'django.template.backends.django.DjangoTemplates',
+                    'OPTIONS': {'loaders': [('django.template.loaders.locmem.Loader', TEMPLATES)]}}])
+    django.setup()
 
 from sythonlab_file_generation import Data, FileFormat, FileGenerator, Lines
-from sythonlab_file_generation.contrib.django import DjangoFileGenerator, Disposition
+from sythonlab_file_generation.contrib.django import DjangoFileGenerator, Disposition, Template
 
 
 def generator(**options):
@@ -85,3 +96,39 @@ def test_a_json_response_keeps_the_default_of_the_caller_and_still_rejects_the_u
     assert json.loads(body(generator.response())) == {'c': '1j', 'd': '2'}
     with pytest.raises(TypeError, match='not JSON serializable'):
         DjangoFileGenerator(FileFormat.JSON, Data({'c': 1j}), filename='x').response()
+
+
+def test_an_html_response_from_a_template_in_the_language_it_is_asked_for():
+    generator = DjangoFileGenerator(FileFormat.HTML, Template('report.html', {'name': 'Ñandú'}, language='en'),
+                                    filename='report')
+    response = generator.response()
+    assert response['Content-Type'] == 'text/html; charset=utf-8'  # Django 3.2 replaces it by a guess
+    assert response['Content-Disposition'] == 'attachment; filename="report.html"'
+    assert body(response) == '<p>Ñandú|en|Close</p>'.encode('utf-8')
+
+
+def test_a_template_without_a_language_uses_the_active_one():
+    html = DjangoFileGenerator(FileFormat.HTML, Template('report.html', {'name': 'x'}), filename='r').build().text
+    assert html.startswith('<p>x|es|')
+
+
+def test_the_language_is_back_to_the_active_one_after_the_template():
+    from django.utils import translation
+    DjangoFileGenerator(FileFormat.HTML, Template('report.html', {'name': 'x'}, language='en'), filename='r').build()
+    assert translation.get_language() != 'en'
+
+
+def test_a_template_can_be_given_the_request():
+    from django.test import RequestFactory
+    request = RequestFactory().get('/some/path/')
+    html = DjangoFileGenerator(FileFormat.HTML, Template('csrf.html', {'request': request}, request=request),
+                               filename='r').build().text
+    assert html == '/some/path/'
+
+
+def test_a_template_is_an_html_block_and_can_go_with_others():
+    from sythonlab_file_generation import Html
+    template = Template('report.html', {'name': 'x'}, language='en')
+    generator = DjangoFileGenerator(FileFormat.HTML, [Html('<h1>T</h1>'), template], filename='r')
+    assert generator.build().text == '<h1>T</h1><p>x|en|Close</p>'
+    assert repr(Template('csrf.html', language='en')) == "Template('csrf.html', language='en')"

@@ -5,6 +5,7 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 
 - **Text** (`.txt`): lines, `Name: value` blocks and aligned tables, with the encoding, BOM and line breaks you need.
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
+- **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
 - **Coming, one format at a time**: ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
   Each one installs on its own, so a project that only writes text files does not carry the others.
 
@@ -67,6 +68,7 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `Lines(lines, single_line=False)` | a line for each item; `single_line` turns every run of spaces and line breaks of an item into one space, for a value that has to stay in its line |
 | `KeyValues(data, separator=": ", align=False, skip_empty=False)` | a `Name: value` for each pair of a mapping, a dataclass instance or a list of (name, value) |
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
+| `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
 | `Data(value)` | a data structure written as it is, for the formats made of data (JSON); a text file cannot show it |
 | `Blank(count=1)` | empty lines |
 
@@ -149,6 +151,17 @@ it (and raises `TypeError` for what it does not know, so the built-in conversion
 
 `NaN` and infinity are an error: they are not valid JSON.
 
+### HTML
+
+```python
+FileGenerator(FileFormat.HTML, Html("<!DOCTYPE html><html>...</html>"), filename="report").build()
+```
+
+The `Html` blocks are written one after the other, as they are: the library does not wrap or change the markup (a whole
+document is one block), and anything with a `__str__` works, like the safe strings of a template engine. Another kind
+of block is a `TypeError`. The only option is `encoding` (`"utf-8"`); the document says its own charset, so it has to
+match it. The content type is `text/html; charset=...`.
+
 ## The result: `GeneratedFile`
 
 ```python
@@ -183,6 +196,18 @@ def export(request):
     return generator.response(status=201)
 ```
 
+A page of a Django template is an `Html` block that renders when the file is generated, in the language you say:
+
+```python
+from sythonlab_file_generation.contrib.django import DjangoFileGenerator, Template
+
+DjangoFileGenerator(FileFormat.HTML, Template("reports/export.html", {"object": obj}, request=request, language="en"),
+                    filename="report").response()
+```
+
+`request` gives the template its context processors and `{% csrf_token %}`; `language` renders it with `translation.override`
+(the active language is back afterwards).
+
 With a JSON file the lazy translations (`gettext_lazy`) are written as their text. The response is a `FileResponse` with the content type of the file, its `Content-Length` and its name in
 `Content-Disposition`, encoded when it has accents or other non-ASCII characters.
 
@@ -190,7 +215,7 @@ Without Django: `file.content` and `file.content_type` are what any framework ne
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `FileFormat.TXT` and `FileFormat.JSON`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `TXT`, `JSON` and `HTML`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development
