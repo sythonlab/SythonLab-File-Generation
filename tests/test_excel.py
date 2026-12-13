@@ -6,7 +6,8 @@ import pytest
 from openpyxl import load_workbook
 
 from sythonlab_file_generation import (Blank, Column, Data, FileFormat, FileGenerator, Heading, KeyValues, Lines, Sheet,
-                                       Table, Text, Total, Note, Link, Cell)
+                                       Table, Text, Total, Note, Link, Cell,
+                                       Formula, Image)
 
 
 def generate(content, **options):
@@ -216,3 +217,24 @@ def test_a_cell_colors_its_text_and_heads_several_columns():
     assert [str(item) for item in sheet.merged_cells.ranges] == ['A1:C1']
     assert sheet['A1'].value == 'Details' and sheet['A1'].font.bold
     assert sheet['A2'].font.color.rgb == 'FFC00000'
+
+
+def test_a_fixed_layout_keeps_its_widths_looks_pictures_and_formulas(tmp_path):
+    from PIL import Image as Picture
+
+    logo = tmp_path / 'logo.png'
+    Picture.new('RGB', (10, 10)).save(logo)
+    content = Table([
+        (Cell(Image(logo), columns=2, border=False), None, Cell(border=False)),
+        (Cell('a long text that would widen it', bg_color='#FFFF00', font_size=8, wrap=True, height=70), 2,
+         Formula('=SUM(B2:B2)')),
+    ], [Column(0, width=10), Column(1), Column(2, width=20)], header=False)
+    sheet = load_workbook(FileGenerator(FileFormat.EXCEL, content, filename='f').to_buffer()).active
+
+    assert round(sheet.column_dimensions['A'].width) == 11 and round(sheet.column_dimensions['C'].width) == 21
+    assert round(sheet.row_dimensions[2].height) == 70
+    assert sheet['A2'].font.size == 8 and sheet['A2'].alignment.wrap_text
+    assert sheet['A2'].fill.fgColor.rgb == 'FFFFFF00'
+    assert sheet['C2'].value == '=SUM(B2:B2)'
+    assert sheet['C1'].border.left.style is None and sheet['B2'].border.left.style == 'thin'
+    assert len(sheet._images) == 1

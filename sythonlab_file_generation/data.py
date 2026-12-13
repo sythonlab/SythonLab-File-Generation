@@ -21,6 +21,31 @@ class Link:
 
 
 @dataclass(frozen=True)
+class Image:
+    """A picture over a cell of a spreadsheet, from its path: `Cell(Image('logo.png', x_scale=0.5), columns=2)`."""
+    path: Any
+    x_scale: float = 1
+    y_scale: float = 1
+    x_offset: int = 0
+    y_offset: int = 0
+
+    def __str__(self) -> str:
+        return ''
+
+
+@dataclass(frozen=True)
+class Formula:
+    """
+    A formula of a spreadsheet (`Formula('=SUM(A1:A9)')`). A text is never one: only this is calculated, so give it
+    nothing that comes from a user.
+    """
+    text: str
+
+    def __str__(self) -> str:
+        return self.text
+
+
+@dataclass(frozen=True)
 class Cell:
     """
     A value of a table with its own look in a spreadsheet; the other formats show its value.
@@ -30,11 +55,15 @@ class Cell:
         Cell(980, highlight=True)               # bold and shaded like a total
 
     Args:
-        value: what it shows, a `Link` included
+        value: what it shows, a `Link`, `Image` or `Formula` included
         rows, columns: how many cells it takes, down and to the right; the covered ones are given as None
         number_format: instead of the one of its column
         highlight: bold, with the shading of a `Total`
-        font_color: the color of its text ('#C00000')
+        font_color, bg_color: of its text and its background ('#C00000')
+        bold, border: instead of those of the file (False leaves a blank cell as if nothing was written)
+        align: 'left', 'right' or 'center', instead of that of its column
+        font_size, wrap: of its text
+        height: of its row
 
     As the title of a `Column` with `columns`, a heading spans the ones after it (give them '' as title).
     """
@@ -44,10 +73,19 @@ class Cell:
     number_format: Optional[str] = None
     highlight: bool = False
     font_color: Optional[str] = None
+    bg_color: Optional[str] = None
+    bold: Optional[bool] = None
+    border: Optional[bool] = None
+    align: Optional[str] = None
+    font_size: Optional[float] = None
+    wrap: bool = False
+    height: Optional[float] = None
 
     def __post_init__(self):
         if self.rows < 1 or self.columns < 1:
             raise ValueError('A Cell takes at least one row and one column')
+        if self.align not in (None, 'left', 'right', 'center'):
+            raise ValueError(f"align must be 'left', 'right' or 'center', not {self.align!r}")
 
     def __str__(self) -> str:
         return '' if self.value is None else str(self.value)
@@ -75,6 +113,7 @@ class Column:
             consecutive columns with the same one share its cell, and a heading with none takes the whole height
 
             Column('a', 'Total', group=('Routes', 'SCU-HAV'))
+        width: of the column in a spreadsheet, instead of fitting its content
     """
     key: Key
     title: Optional[str] = None
@@ -82,6 +121,7 @@ class Column:
     format: Optional[Callable[[Any], Any]] = None
     number_format: Optional[str] = None
     group: Any = ()
+    width: Optional[float] = None
 
     def __post_init__(self):
         if self.group in (None, ''):

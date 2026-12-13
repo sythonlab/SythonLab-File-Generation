@@ -121,6 +121,10 @@ In Excel, a `Cell(value, rows=2)` joins the cells below or to the right (`column
 takes its own `number_format` and `font_color` and, with `highlight=True`, is shaded like a total. As the `title`
 of a `Column`, `Cell('Details', columns=3)` heads the next two too (give them `''` as title).
 
+For files with a fixed layout: `Column(width=)`; the `bg_color`, `bold`, `border`, `align`, `font_size`, `wrap` and row
+`height` of a `Cell`; and `Image(path)` and `Formula('=SUM(A1:A9)')` as values. Use a `Table(..., header=False)` to
+place every row yourself.
+
 In Excel, `constant_memory=True` writes very large tables row by row (give the `Table` a generator of rows).
 
 Columns of a text file are aligned by what is shown: wide characters take two places and accents none.

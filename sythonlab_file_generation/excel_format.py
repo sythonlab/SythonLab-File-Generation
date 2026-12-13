@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .blocks import Blank, Heading, KeyValues, Lines, Note, PageBreak, Sheet, Table, Text, Total
-from .data import Cell, Link, columns_of, pairs_of, value_of
+from .data import Cell, Formula, Image, Link, columns_of, pairs_of, value_of
 from .files import GeneratedFile
 from .formats import FileFormat
 from .generator import FileGenerator
@@ -52,12 +52,15 @@ class _Writer:
         self.first_table_done = False
         self.columns: list = []
         self.covered: set = set()
+        self.fixed_widths: Dict[int, float] = {}
 
     def format(self, **properties):
         key = tuple(sorted(properties.items()))
         if key not in self.formats:
             if self.options['border']:
                 properties = {'border': 1, **properties}
+            if properties.get('border') == 0:
+                properties = {key: value for key, value in properties.items() if key != 'border'}
             self.formats[key] = self.workbook.add_format({'valign': 'vcenter', **properties})
         return self.formats[key]
 
@@ -69,13 +72,17 @@ class _Writer:
         self.first_table_done = False
         self.columns = []
         self.covered = set()
+        self.fixed_widths = {}
 
     def finish_sheet(self):
         if self.worksheet is None:
             return
         for index, longest in self.widths.items():
             width = min(longest + self.options['margin'], self.options['max_width'])
-            self.worksheet.set_column(index, index, max(width, 4))
+            if index not in self.fixed_widths:
+                self.worksheet.set_column(index, index, max(width, 4))
+        for index, width in self.fixed_widths.items():
+            self.worksheet.set_column(index, index, width)
 
     def grow(self, index: int, text: str, columns: int = 1):
         if columns > 1:
@@ -86,19 +93,29 @@ class _Writer:
     def write_cell(self, column: int, value: Any, *, align: str = 'left', number_format: Optional[str] = None,
                    bold: bool = False, bg_color: Optional[str] = None, font_color: Optional[str] = None,
                    wrap: bool = False):
-        span = (1, 1)
+        span, look = (1, 1), {}
         if isinstance(value, Cell):
             span = (value.rows, value.columns)
             number_format = value.number_format or number_format
             if value.highlight:
                 bold, bg_color = True, self.options['total_color']
             font_color = value.font_color or font_color
+            bg_color = value.bg_color or bg_color
+            bold = bold if value.bold is None else value.bold
+            align = value.align or align
+            wrap = wrap or value.wrap
+            if value.font_size:
+                look['font_size'] = value.font_size
+            if value.border is not None:
+                look['border'] = int(value.border)
+            if value.height:
+                self.worksheet.set_row(self.row, value.height)
             value = value.value
         if (self.row, column) in self.covered:
             if value is not None and value != '':
                 raise ValueError(f'{value!r} is under a Cell that spans over it: give None there')
             return
-        properties: Dict[str, Any] = {'align': align}
+        properties: Dict[str, Any] = {'align': align, **look}
         if bold:
             properties['bold'] = True
         if bg_color:
@@ -111,7 +128,17 @@ class _Writer:
         merged = span != (1, 1)
         if merged:
             self.merge(column, span, self.format(**properties))
-        if isinstance(value, Link):
+        if isinstance(value, Image):
+            if not merged:
+                sheet.write_blank(row, column, None, self.format(**properties))
+            sheet.insert_image(row, column, str(value.path), {
+                'x_scale': value.x_scale, 'y_scale': value.y_scale,
+                'x_offset': value.x_offset, 'y_offset': value.y_offset})
+        elif isinstance(value, Formula):
+            if number_format:
+                properties['num_format'] = number_format
+            sheet.write_formula(row, column, value.text, self.format(**properties))
+        elif isinstance(value, Link):
             properties.update(font_color='#0563C1', underline=1)
             sheet.write_url(row, column, value.url, self.format(**properties), _text(value))
             self.grow(column, _text(value), span[1])
@@ -149,6 +176,8 @@ class _Writer:
 
     def table(self, block: Table):
         columns = self.columns = columns_of(block.columns)
+        self.fixed_widths.update(
+            {index: column.width for index, column in enumerate(columns) if column.width is not None})
         if block.header:
             self.table_header(columns)
         header_row = self.row - 1
@@ -277,7 +306,7 @@ class _Writer:
 def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: Dict[str, Any]) -> GeneratedFile:
     """
     The writer of the 'xlsx' format. A `Table` is a header row (bold, shaded and centered) and a row for each item; its
-    columns can set their `number_format`; every column is as wide as its content (see `max_width` and `margin`). A `Heading` is a row
+    columns can set their `number_format`; every column is as wide as its content unless its `Column` gives a `width` (see `max_width` and `margin`). A `Heading` is a row
     with the text (level 1: bold and shaded, spanning the columns of the table that follows it). A `KeyValues` is the
     name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows, `Total` a row of totals under the columns of the table before it, `Note` a wrapped remark across them. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
