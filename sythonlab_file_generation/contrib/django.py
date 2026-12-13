@@ -12,10 +12,12 @@ Django: the generator that answers with the file.
 Needs Django 3.2 or later (`pip install "sythonlab-file-generation[django]"`).
 """
 import enum
-from typing import Union
+from typing import Any, Union
 
 from django.http import FileResponse
+from django.utils.functional import Promise
 
+from ..formats import FileFormat
 from ..generator import FileGenerator
 
 
@@ -27,6 +29,21 @@ class Disposition(enum.Enum):
 
 class DjangoFileGenerator(FileGenerator):
     """A `FileGenerator` with the Django response. Everything else is as in `FileGenerator`."""
+
+    def _writer_options(self) -> dict:
+        """A JSON file writes the lazy translations (`gettext_lazy`) as their text."""
+        options = super()._writer_options()
+        if self.format is FileFormat.JSON:
+            extra = options.get('default')
+
+            def default(value: Any) -> Any:
+                if isinstance(value, Promise):
+                    return str(value)
+                if extra is None:
+                    raise TypeError
+                return extra(value)
+            options['default'] = default
+        return options
 
     def response(self, disposition: Union[str, Disposition] = Disposition.ATTACHMENT, *,
                  status: int = 200) -> FileResponse:

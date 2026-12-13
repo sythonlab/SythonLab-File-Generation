@@ -4,7 +4,8 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 **content**; it writes the file. Your code decides *what* goes in the file, the library decides *how* it is written.
 
 - **Text** (`.txt`): lines, `Name: value` blocks and aligned tables, with the encoding, BOM and line breaks you need.
-- **Coming, one format at a time**: JSON, ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
+- **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
+- **Coming, one format at a time**: ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
   Each one installs on its own, so a project that only writes text files does not carry the others.
 
 ```bash
@@ -66,6 +67,7 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `Lines(lines, single_line=False)` | a line for each item; `single_line` turns every run of spaces and line breaks of an item into one space, for a value that has to stay in its line |
 | `KeyValues(data, separator=": ", align=False, skip_empty=False)` | a `Name: value` for each pair of a mapping, a dataclass instance or a list of (name, value) |
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
+| `Data(value)` | a data structure written as it is, for the formats made of data (JSON); a text file cannot show it |
 | `Blank(count=1)` | empty lines |
 
 A string given as content is a `Text`, alone or inside the list, so a text that is already made needs no block:
@@ -115,6 +117,38 @@ Columns of a text file are aligned by what is shown: wide characters take two pl
 
 An unknown option is a `TypeError`, not silently ignored.
 
+### JSON
+
+```python
+FileGenerator(FileFormat.JSON, Data({"name": "Ana", "total": Decimal("1250.50"), "day": date(2026, 12, 12)}),
+              filename="passenger").build()
+# {
+#   "name": "Ana",
+#   "total": "1250.50",
+#   "day": "2026-12-12"
+# }
+```
+
+One block is the whole document; several are a list of them. The other blocks are data too: `KeyValues` is an object,
+`Table` a list of objects (each key is the name of its column, or its title when the key is a position or a function;
+the values are the raw ones, `Column(format=...)` is for text) and `Lines` a list. `Heading` and `Blank` are not data and
+are left out; a JSON file with no data at all is a `ValueError`.
+
+What `json` cannot write by itself is converted: a dataclass to an object (a `metadata={'hidden': True}` field stays
+out), a `Decimal` to a string (no digit is lost), dates and times to ISO 8601, an `Enum` to its value, `UUID` and paths to
+a string and a set to a sorted list. Anything else is a `TypeError`, unless you give a `default` function that converts
+it (and raises `TypeError` for what it does not know, so the built-in conversions still apply).
+
+| Option | Default | |
+|---|---|---|
+| `indent` | `2` | `None` for a single line |
+| `ensure_ascii` | `False` | accents and other characters are written as they are (the file is always UTF-8) |
+| `sort_keys` | `False` | |
+| `trailing_newline` | `True` | ends the file with a line break |
+| `default` | `None` | converts what JSON cannot write; raise `TypeError` for what it does not know |
+
+`NaN` and infinity are an error: they are not valid JSON.
+
 ## The result: `GeneratedFile`
 
 ```python
@@ -149,14 +183,14 @@ def export(request):
     return generator.response(status=201)
 ```
 
-The response is a `FileResponse` with the content type of the file, its `Content-Length` and its name in
+With a JSON file the lazy translations (`gettext_lazy`) are written as their text. The response is a `FileResponse` with the content type of the file, its `Content-Length` and its name in
 `Content-Disposition`, encoded when it has accents or other non-ASCII characters.
 
 Without Django: `file.content` and `file.content_type` are what any framework needs.
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `FileFormat.TXT`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `FileFormat.TXT` and `FileFormat.JSON`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development

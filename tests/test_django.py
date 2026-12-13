@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 pytest.importorskip('django')
@@ -7,7 +9,7 @@ from django.conf import settings
 if not settings.configured:
     settings.configure()
 
-from sythonlab_file_generation import FileFormat, FileGenerator, Lines
+from sythonlab_file_generation import Data, FileFormat, FileGenerator, Lines
 from sythonlab_file_generation.contrib.django import DjangoFileGenerator, Disposition
 
 
@@ -58,3 +60,28 @@ def test_it_is_a_file_generator_with_everything_of_one():
     instance = generator()
     assert isinstance(instance, FileGenerator)
     assert instance.to_bytes() == b'a\nb\n' and instance.full_filename == 'paths.txt'
+
+
+def test_a_json_response_writes_lazy_translations_as_text():
+    from django.utils.functional import lazy
+    lazy_text = lazy(lambda: 'Ñandú', str)()
+    generator = DjangoFileGenerator(FileFormat.JSON, Data({'name': lazy_text, 'list': [lazy_text]}), filename='x')
+    response = generator.response(Disposition.INLINE)
+    assert response['Content-Type'] == 'application/json'
+    assert response['Content-Disposition'] == 'inline; filename="x.json"'
+    assert json.loads(body(response)) == {'name': 'Ñandú', 'list': ['Ñandú']}
+
+
+def only_complex(value):
+    if isinstance(value, complex):
+        return str(value)
+    raise TypeError
+
+
+def test_a_json_response_keeps_the_default_of_the_caller_and_still_rejects_the_unknown():
+    from decimal import Decimal
+    generator = DjangoFileGenerator(FileFormat.JSON, Data({'c': 1j, 'd': Decimal('2')}), filename='x',
+                                    default=only_complex)
+    assert json.loads(body(generator.response())) == {'c': '1j', 'd': '2'}
+    with pytest.raises(TypeError, match='not JSON serializable'):
+        DjangoFileGenerator(FileFormat.JSON, Data({'c': 1j}), filename='x').response()

@@ -57,10 +57,19 @@ class Table:
 
 
 @dataclass
+class Data:
+    """
+    A data structure (dict, list, dataclass, numbers, texts, dates...) written as it is, for the formats made of data
+    (JSON). A text file cannot show it.
+    """
+    value: Any
+
+
+@dataclass
 class Blank:
     """Empty space: `count` lines."""
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Blank)

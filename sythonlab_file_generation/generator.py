@@ -8,6 +8,10 @@ from .files import GeneratedFile, safe_filename
 from .formats import FileFormat, file_format, writer_for
 
 
+_NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Blank) or texts, '
+                'not {!r}')
+
+
 class FileGenerator:
     """
     Generates a file of the format you ask for from the content you give it.
@@ -28,7 +32,7 @@ class FileGenerator:
 
     Args:
         format: the format of the file, as a FileFormat or its name ('txt')
-        content: a block (Heading, Text, Lines, KeyValues, Table, Blank), a text (a string, as a Text block) or a
+        content: a block (Heading, Text, Lines, KeyValues, Table, Data, Blank), a text (a string, as a Text block) or a
             list of them
         title: the title of the document; the formats that have one show it, and it names the file when `filename` is
             not given
@@ -58,13 +62,11 @@ class FileGenerator:
         elif isinstance(item, str):
             yield Text(item)
         elif isinstance(item, (bytes, bytearray)) or not hasattr(item, '__iter__'):
-            raise TypeError(f'The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Blank) or texts, '
-                            f'not {item!r}')
+            raise TypeError(_NOT_CONTENT.format(item))
         else:
             for element in item:
                 if not isinstance(element, (*BLOCK_TYPES, str)):
-                    raise TypeError(f'The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Blank) '
-                                    f'or texts, not {element!r}')
+                    raise TypeError(_NOT_CONTENT.format(element))
                 yield from cls._as_blocks(element)
 
     @property
@@ -76,7 +78,11 @@ class FileGenerator:
 
     def build(self) -> GeneratedFile:
         """The generated file, in memory."""
-        return writer_for(self.format)(self.blocks, self.title, self.full_filename, dict(self.options))
+        return writer_for(self.format)(self.blocks, self.title, self.full_filename, self._writer_options())
+
+    def _writer_options(self) -> dict:
+        """The options given to the writer of the format; a subclass can add its own."""
+        return dict(self.options)
 
     def to_bytes(self) -> bytes:
         return self.build().content
