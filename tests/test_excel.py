@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sythonlab_file_generation import (Blank, Column, Data, FileFormat, FileGenerator, Heading, KeyValues, Lines, Sheet,
-                                       Table, Text, Total, Note)
+                                       Table, Text, Total, Note, Link)
 
 
 def generate(content, **options):
@@ -151,3 +151,18 @@ def test_a_note_spans_the_table_and_does_not_widen_it():
     assert sheet['A3'].alignment.wrap_text and sheet['A3'].font.italic
     assert sheet.column_dimensions['A'].width < 10
     assert sheet.row_dimensions[3].height > 15
+
+
+def test_grouped_columns_get_their_titles_above_the_headings():
+    columns = [Column(0, 'Date'), Column(1, 'n', group=('Routes', 'A-B')), Column(2, 'm', group=('Routes', 'A-B')),
+               Column(3, 'n', group=('Routes', 'B-C'))]
+    sheet = workbook(generate(Table([[1, 2, 3, 4]], columns), freeze_header=True))['report']
+    assert sorted(str(item) for item in sheet.merged_cells.ranges) == ['A1:A3', 'B1:D1', 'B2:C2']
+    assert values(sheet) == [['Date', 'Routes', None, None], [None, 'A-B', None, 'B-C'], [None, 'n', 'm', 'n'],
+                             [1, 2, 3, 4]]
+    assert sheet.freeze_panes == 'A4'
+
+
+def test_a_link_opens_its_address():
+    cell = workbook(generate(Table([[Link('https://example.com/7', 7)]], [0])))['report']['A2']
+    assert cell.value == '7' and cell.hyperlink.target == 'https://example.com/7'

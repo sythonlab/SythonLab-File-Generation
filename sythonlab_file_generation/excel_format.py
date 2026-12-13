@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .blocks import Blank, Heading, KeyValues, Lines, Note, PageBreak, Sheet, Table, Text, Total
-from .data import columns_of, pairs_of, value_of
+from .data import Link, columns_of, pairs_of, value_of
 from .files import GeneratedFile
 from .formats import FileFormat
 from .generator import FileGenerator
@@ -92,7 +92,11 @@ class _Writer:
         if wrap:
             properties['text_wrap'] = True
         sheet, row = self.worksheet, self.row
-        if value is None or value == '':
+        if isinstance(value, Link):
+            properties.update(font_color='#0563C1', underline=1)
+            sheet.write_url(row, column, value.url, self.format(**properties), _text(value))
+            self.grow(column, _text(value))
+        elif value is None or value == '':
             sheet.write_blank(row, column, None, self.format(**properties))
         elif isinstance(value, bool):
             sheet.write_boolean(row, column, value, self.format(**properties))
@@ -116,12 +120,9 @@ class _Writer:
 
     def table(self, block: Table):
         columns = self.columns = columns_of(block.columns)
-        first_row = self.row
         if block.header:
-            for index, column in enumerate(columns):
-                self.write_cell(index, column.heading, align='center', bold=True, bg_color=self.options['header_color'],
-                                font_color=self.options['header_font_color'])
-            self.row += 1
+            self.table_header(columns)
+        header_row = self.row - 1
         for row in block.rows:
             for index, column in enumerate(columns):
                 value = value_of(row, column.key)
@@ -131,10 +132,38 @@ class _Writer:
             self.row += 1
         if block.header and not self.first_table_done:
             if self.options['freeze_header']:
-                self.worksheet.freeze_panes(first_row + 1, 0)
+                self.worksheet.freeze_panes(header_row + 1, 0)
             if self.options['autofilter']:
-                self.worksheet.autofilter(first_row, 0, max(self.row - 1, first_row), len(columns) - 1)
+                self.worksheet.autofilter(header_row, 0, max(self.row - 1, header_row), len(columns) - 1)
         self.first_table_done = True
+
+    def table_header(self, columns: list):
+        """The titles of the columns, under those of their groups."""
+        style = {'align': 'center', 'bold': True, 'bg_color': self.options['header_color'],
+                 'font_color': self.options['header_font_color']}
+        paths = [column.groups for column in columns]
+        first_row, depth = self.row, max(len(path) for path in paths) + 1
+        for level in range(depth):
+            self.row, index = first_row + level, 0
+            while index < len(columns):
+                path, end = paths[index], index
+                if level < len(path):
+                    while end + 1 < len(columns) and paths[end + 1][:level + 1] == path[:level + 1]:
+                        end += 1
+                    if end > index:
+                        self.worksheet.merge_range(self.row, index, self.row, end, _text(path[level]),
+                                                   self.format(**style))
+                    else:
+                        self.write_cell(index, path[level], **style)
+                elif level == len(path):
+                    if level < depth - 1:
+                        self.worksheet.merge_range(self.row, index, first_row + depth - 1, index,
+                                                   columns[index].heading, self.format(**style))
+                        self.grow(index, columns[index].heading)
+                    else:
+                        self.write_cell(index, columns[index].heading, **style)
+                index = end + 1
+        self.row = first_row + depth
 
     def total(self, block: Total):
         if not self.columns:
@@ -221,7 +250,8 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows, `Total` a row of totals under the columns of the table before it, `Note` a wrapped remark across them. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
     Numbers are written as numbers, dates as dates and the rest as texts (never as formulas; one with line breaks wraps
-    in its cell), `None` and an empty text as an empty cell.
+    in its cell), `None` and an empty text as an empty cell, a `Link` as a link. Columns with a `group` have its titles
+    above their heading.
 
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and
     '#729FCF'), `total_color` ('#E2E8F0'; the shading of a `Total` row), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),

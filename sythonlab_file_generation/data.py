@@ -7,6 +7,20 @@ Key = Union[str, int, Callable[[Any], Any]]
 
 
 @dataclass(frozen=True)
+class Link:
+    """
+    A value that opens an address when clicked (in a spreadsheet; the other formats show its text).
+
+        Link('https://example.com/orders/7', 'Order 7')
+    """
+    url: str
+    text: Any = None
+
+    def __str__(self) -> str:
+        return str(self.url if self.text is None else self.text)
+
+
+@dataclass(frozen=True)
 class Column:
     """
     A column of a table: where its value comes from and how it is shown. The formats that have columns (text, and
@@ -24,16 +38,28 @@ class Column:
         format: a function of the value that returns what to show, instead of the default text of the value
         number_format: how a spreadsheet shows the number or date of the column ('$#,##0.00', 'dd-mm-yyyy'); the
             file decides when it is not given
+        group: the titles that go above the heading (a text, or several from the top down) in a spreadsheet; the
+            consecutive columns with the same one share its cell, and a heading with none takes the whole height
+
+            Column('a', 'Total', group=('Routes', 'SCU-HAV'))
     """
     key: Key
     title: Optional[str] = None
     align: str = 'left'
     format: Optional[Callable[[Any], Any]] = None
     number_format: Optional[str] = None
+    group: Any = ()
 
     def __post_init__(self):
+        if self.group in (None, ''):
+            object.__setattr__(self, 'group', ())
         if self.align not in ('left', 'right', 'center'):
             raise ValueError(f"align must be 'left', 'right' or 'center', not {self.align!r}")
+
+    @property
+    def groups(self) -> Tuple[str, ...]:
+        titles = self.group if isinstance(self.group, (tuple, list)) else (self.group,)
+        return tuple(str(title) for title in titles)
 
     @property
     def heading(self) -> str:

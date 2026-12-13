@@ -108,7 +108,8 @@ FileGenerator("txt", KeyValues(Passenger("Ana", "A1")), filename="passenger").bu
 ```
 
 A row of a `Table` is a dict, a dataclass, any object (its attributes) or a tuple or list (positions). Columns are
-names or `Column(key, title, align, format)`; the key can also be a position or a function of the row:
+names or `Column(key, title, align, format)` (in Excel, `group=` puts shared titles above the headings and a `Link(url,
+text)` value opens an address); the key can also be a position or a function of the row:
 
 ```python
 Column("born", "Born", format=lambda value: f"{value:%d-%b-%Y}")
