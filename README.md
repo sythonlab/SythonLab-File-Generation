@@ -58,6 +58,8 @@ Luis            9
   names the file when there is no `filename`.
 - `filename`: the name; the extension of the format is added when it does not end with it. It is made safe (no folders
   or reserved characters).
+- `extension`: another extension for the file (`extension=".edi"` for a text file with that name); the format and the
+  content type do not change.
 - `add(*blocks)` adds more content before generating; the same generator can be generated again.
 
 ### The content: blocks

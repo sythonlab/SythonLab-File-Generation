@@ -37,14 +37,17 @@ class FileGenerator:
         title: the title of the document; the formats that have one show it, and it names the file when `filename` is
             not given
         filename: the name of the file; the extension of the format is added when it does not end with it
+        extension: another extension for the file ('.edi' for a text file with that name); the format and the content
+            type stay the same
         options: those of the format
     """
 
     def __init__(self, format: Union[str, FileFormat], content: Any = (), *, title: Optional[str] = None,
-                 filename: Optional[str] = None, **options: Any):
+                 filename: Optional[str] = None, extension: Optional[str] = None, **options: Any):
         self.format = file_format(format)
         self.title = title
         self.filename = filename
+        self.extension = f".{extension.strip().lstrip('.')}" if extension and extension.strip('. ') else None
         self.options = options
         self.blocks: list = []
         self.add(content)
@@ -73,7 +76,7 @@ class FileGenerator:
     def full_filename(self) -> str:
         """The name of the file with the extension of the format."""
         name = safe_filename(self.filename or self.title or 'file')
-        extension = self.format.extension
+        extension = self.extension or self.format.extension
         return name if name.lower().endswith(extension) else name + extension
 
     def build(self) -> GeneratedFile:

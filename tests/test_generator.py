@@ -113,3 +113,11 @@ def test_generating_does_not_use_up_the_options():
 def test_repr():
     assert repr(FileGenerator('txt', Lines(['a']), filename='x')) == (
         "FileGenerator('txt', title=None, filename='x.txt', blocks=1)")
+
+
+def test_another_extension_keeps_the_format():
+    file = FileGenerator('txt', 'x', filename='PAX-1', extension='edi').build()
+    assert file.filename == 'PAX-1.edi'
+    assert file.content_type == 'text/plain; charset=utf-8'
+    assert FileGenerator('txt', 'x', filename='PAX-1.edi', extension='.edi').full_filename == 'PAX-1.edi'
+    assert FileGenerator('txt', 'x', filename='a', extension='').full_filename == 'a.txt'
