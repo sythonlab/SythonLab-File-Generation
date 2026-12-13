@@ -33,6 +33,9 @@ excel = ["XlsxWriter>=3.0"]
 pdf = ["weasyprint>=68; python_version >= '3.10'", "pypdf[crypto]>=6"]
 dev = ["pytest>=7", "openpyxl>=3", "XlsxWriter>=3.0", "Django>=3.2", "weasyprint>=68; python_version >= '3.10'", "pypdf[crypto]>=6"]
 
+[project.urls]
+Homepage = "https://github.com/sythonlab/SythonLab-File-Generation"
+
 [tool.setuptools.packages.find]
 include = ["sythonlab_file_generation*"]
 
