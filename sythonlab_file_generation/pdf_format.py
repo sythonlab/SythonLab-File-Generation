@@ -29,13 +29,14 @@ class Watermark:
         Watermark(image=logo_bytes, opacity=0.1, image_width='50%')
 
     Args:
-        text: the text, or the lines of it
-        image: the bytes of an image, a path, a `data:` URI or a URL
+        text: the text, or the lines of it; a line can be `(text, font_size)` to have its own size
+        image: the bytes of an image, a path, a `data:` URI or a URL; with a text, it goes above the lines
         opacity: from 0 (invisible) to 1
         angle: degrees, counterclockwise (45 reads from the bottom left to the top right)
         color: color of the text
         font_size: size of the text in points
         image_width: width of the image, as a CSS length ('60%', '8cm')
+        image_opacity: opacity of the image when it goes with a text (it is `opacity` by default)
         behind: puts it behind the page content instead of over it (it only shows where the page has no background)
     """
     text: Union[str, Sequence[str], None] = None
@@ -45,6 +46,7 @@ class Watermark:
     color: str = '#000000'
     font_size: float = 72
     image_width: str = '60%'
+    image_opacity: Optional[float] = None
     behind: bool = False
 
     def __post_init__(self):
@@ -180,19 +182,25 @@ def _page_indexes(pages: Any, total: int) -> Optional[List[int]]:
 def _watermark_page(watermark: Watermark, width: float, height: float, options: Dict[str, Any]) -> Any:
     """A page of the size of the ones it goes on, with the watermark in the middle."""
     import html
+    content = ''
+    style = ''
+    if watermark.image is not None:
+        opacity = watermark.opacity if watermark.image_opacity is None else watermark.image_opacity
+        content += (f'<img src="{_image_source(watermark.image)}" '
+                    f'style="width:{watermark.image_width};opacity:{opacity}">')
     if watermark.text:
         lines = [watermark.text] if isinstance(watermark.text, str) else list(watermark.text)
-        content = ''.join(f'<div>{html.escape(str(line))}</div>' for line in lines)
+        for line in lines:
+            text, size = line if isinstance(line, (tuple, list)) else (line, watermark.font_size)
+            content += (f'<div style="font-size:{size}pt;opacity:{watermark.opacity}">'
+                        f'{html.escape(str(text))}</div>')
         style = (f'font-family:Helvetica,Arial,sans-serif;font-size:{watermark.font_size}pt;color:{watermark.color};'
                  'font-weight:bold;text-align:center;line-height:1.1;')
-    else:
-        content = f'<img src="{_image_source(watermark.image)}" style="width:{watermark.image_width}">'
-        style = ''
     page_html = (
         '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
         f'@page {{ size: {width}pt {height}pt; margin: 0 }} html, body {{ margin: 0; padding: 0 }}'
         f'.mark {{ position: absolute; left: 0; top: 0; width: {width}pt; height: {height}pt; display: flex;'
-        f'flex-direction: column; align-items: center; justify-content: center; opacity: {watermark.opacity};'
+        f'flex-direction: column; align-items: center; justify-content: center;'
         f'transform: rotate({-watermark.angle}deg); {style} }}'
         f'</style></head><body><div class="mark">{content}</div></body></html>')
     pypdf = _pypdf()

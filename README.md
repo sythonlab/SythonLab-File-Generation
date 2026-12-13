@@ -263,7 +263,7 @@ What can be in the list:
 | `margin` | a CSS value (`'20mm 15mm'`) or numbers in millimetres (`10`, `(25, 15)`) |
 | `header`, `footer` | HTML on **every page**, at full width in the top and bottom margin (make the margin big enough). `{page}` and `{pages}` are the number of the page and the total |
 | `page_numbers` | `True` (`Page {page} of {pages}`) or your text, bottom right; instead of a footer |
-| `watermark` | `Watermark(text=..., image=..., opacity=0.15, angle=45, color=..., font_size=72, image_width='60%', behind=False)`; on **all the pages**, the merged ones included, following the size of each |
+| `watermark` | `Watermark(text=..., image=..., opacity=0.15, angle=45, color=..., font_size=72, image_width='60%', image_opacity=None, behind=False)` (a text line can be `(text, size)`; with an image, the image goes above the lines); on **all the pages**, the merged ones included, following the size of each |
 | `metadata` | dict with `title`, `author`, `subject`, `keywords`, `creator`, `producer`; the title of the generator is the default |
 | `password`, `owner_password` | encrypts the file (AES-256); the first opens it, the second lets change it |
 | `css` | more CSS for the pages made from HTML |

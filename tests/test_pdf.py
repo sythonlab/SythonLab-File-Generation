@@ -1,3 +1,4 @@
+import base64
 import io
 
 import pytest
@@ -166,3 +167,12 @@ def test_errors():
 
 def test_variant_on_a_single_document():
     assert generate(Text('x'), variant='pdf/a-3b').content.startswith(b'%PDF')
+
+
+def test_watermark_with_lines_of_their_own_size_and_an_image():
+    image = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')
+    mark = Watermark(text=[('INVOICE', 60), ('CC-1', 30)], image=image, image_opacity=0.3, opacity=0.5, angle=10)
+    file = generate(Text('x'), watermark=mark)
+    assert len(reader(file).pages) == 1
+    assert 'INVOICE' in reader(file).pages[0].extract_text()
