@@ -15,7 +15,8 @@ CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.shee
 _MAX_TEXT = 32767          # the most characters a cell can hold
 _FORBIDDEN_SHEET_CHARS = re.compile(r'[\[\]:*?/\\]')
 _DEFAULTS = {
-    'sheet_name': None, 'author': None, 'header_color': '#B4C7DC', 'title_color': '#729FCF', 'border': True,
+    'sheet_name': None, 'author': None, 'header_color': '#B4C7DC', 'title_color': '#729FCF', 'header_font_color': '#000000',
+    'title_font_color': '#000000', 'border': True,
     'date_format': 'dd-mm-yyyy', 'datetime_format': 'dd-mm-yyyy hh:mm AM/PM', 'freeze_header': False,
     'autofilter': False, 'max_width': 60,
 }
@@ -78,12 +79,15 @@ class _Writer:
         self.widths[index] = max(self.widths.get(index, 0), longest)
 
     def write_cell(self, column: int, value: Any, *, align: str = 'left', number_format: Optional[str] = None,
-                   bold: bool = False, bg_color: Optional[str] = None, wrap: bool = False):
+                   bold: bool = False, bg_color: Optional[str] = None, font_color: Optional[str] = None,
+                   wrap: bool = False):
         properties: Dict[str, Any] = {'align': align}
         if bold:
             properties['bold'] = True
         if bg_color:
             properties['bg_color'] = bg_color
+        if font_color:
+            properties['font_color'] = font_color
         if wrap:
             properties['text_wrap'] = True
         sheet, row = self.worksheet, self.row
@@ -112,7 +116,8 @@ class _Writer:
         first_row = self.row
         if block.header:
             for index, column in enumerate(columns):
-                self.write_cell(index, column.heading, align='center', bold=True, bg_color=self.options['header_color'])
+                self.write_cell(index, column.heading, align='center', bold=True, bg_color=self.options['header_color'],
+                                font_color=self.options['header_font_color'])
             self.row += 1
         for row in block.rows:
             for index, column in enumerate(columns):
@@ -132,8 +137,10 @@ class _Writer:
         self.first_table_done = True
 
     def heading(self, block: Heading, width: int):
-        properties = {'bold': True, 'align': 'center' if block.level == 1 else 'left',
-                      'bg_color': self.options['title_color'] if block.level == 1 else None}
+        main = block.level == 1
+        properties = {'bold': True, 'align': 'center' if main else 'left',
+                      'bg_color': self.options['title_color'] if main else None,
+                      'font_color': self.options['title_font_color'] if main else None}
         text = _text(block.text)
         if width > 1:
             self.worksheet.merge_range(self.row, 0, self.row, width - 1, text,
@@ -192,7 +199,7 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     Numbers are written as numbers, dates as dates and the rest as texts (never as formulas), `None` and an empty text as an empty cell.
 
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and
-    '#729FCF'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
+    '#729FCF'), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
     `freeze_header` (False; keeps the header of the first table in view), `autofilter` (False; filters on that header)
     and `max_width` (60; the widest a fitted column gets).
     """

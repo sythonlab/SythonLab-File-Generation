@@ -113,3 +113,9 @@ def test_by_name_and_properties():
     file = FileGenerator('xlsx', Lines(['a']), title='Report', author='Ana').build()
     assert file.filename == 'Report.xlsx'
     assert workbook(file).properties.creator == 'Ana' and workbook(file).properties.title == 'Report'
+
+
+def test_font_colors_of_headers_and_titles():
+    sheet = workbook(generate([Heading('T'), Table([[1]], ['a'])], header_font_color='#FFFFFF',
+                              title_font_color='#EEEEEE'))['report']
+    assert sheet['A1'].font.color.rgb.endswith('EEEEEE') and sheet['A2'].font.color.rgb.endswith('FFFFFF')

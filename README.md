@@ -303,6 +303,7 @@ uses [XlsxWriter](https://xlsxwriter.readthedocs.io): `pip install "sythonlab-fi
 | `sheet_name` | the title | the name of the first sheet |
 | `author` | | the author in the properties of the file |
 | `header_color`, `title_color` | `#B4C7DC`, `#729FCF` | the shading of the headers and of the level 1 titles |
+| `header_font_color`, `title_font_color` | `#000000` | the color of their text |
 | `border` | `True` | a thin border on every cell |
 | `date_format`, `datetime_format` | `dd-mm-yyyy`, `dd-mm-yyyy hh:mm AM/PM` | how dates look when the `Column` says nothing |
 | `freeze_header` | `False` | keeps the header of the first table in view |
