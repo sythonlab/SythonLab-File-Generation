@@ -274,7 +274,9 @@ What can be in the list:
 The page numbers of a footer count the pages of one HTML document; the pages of a merged `Pdf` are not renumbered.
 
 With Django, the `{% static %}` and media files of the page are found by themselves (`STATIC_URL`, `MEDIA_URL` and the
-static finders), and `DjangoFileGenerator(...).response(Disposition.INLINE)` shows the PDF in the browser.
+static finders), and they are the only things a PDF loads besides `data:` URIs: any other URL (an external image, an
+internal address, a `file:` path) is refused, so the HTML of a page cannot make the server request it (pass your own
+`url_fetcher` to change that), and `DjangoFileGenerator(...).response(Disposition.INLINE)` shows the PDF in the browser.
 
 ## The result: `GeneratedFile`
 

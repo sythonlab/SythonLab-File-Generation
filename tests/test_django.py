@@ -1,3 +1,4 @@
+import base64
 import json
 
 import django
@@ -158,6 +159,17 @@ def test_a_pdf_finds_the_static_and_media_files():
         assert response.headers['Content-Type'] == 'image/png'
     for url in ('http://django.invalid/static/missing.png', 'http://django.invalid/media/missing.png'):
         with pytest.raises(FileNotFoundError):
+            fetcher.fetch(url)
+
+
+def test_a_pdf_only_loads_data_uris_and_project_files():
+    pytest.importorskip('weasyprint')
+    from sythonlab_file_generation.contrib.django import _static_fetcher
+    fetcher = _static_fetcher()
+    assert fetcher.fetch('data:image/png;base64,' + base64.b64encode(PNG).decode()).read() == PNG
+    for url in ('http://169.254.169.254/latest/meta-data', 'https://example.com/logo.png', 'file:///etc/passwd',
+                'http://localhost:8000/admin/', 'ftp://example.com/a'):
+        with pytest.raises(ValueError):
             fetcher.fetch(url)
 
 

@@ -85,7 +85,8 @@ def _static_fetcher() -> Any:
         from weasyprint.urls import URLFetcher, URLFetcherResponse
 
         class DjangoURLFetcher(URLFetcher):
-            """The files under STATIC_URL and MEDIA_URL are read from the disk; any other URL is fetched as usual."""
+            """Only `data:` URIs and the files under STATIC_URL and MEDIA_URL (read from the disk) are loaded: any other URL
+            is refused, so the HTML of a page cannot make the server request an address (SSRF) or read a local file."""
 
             @staticmethod
             def _path_of(url: str) -> Optional[str]:
@@ -111,7 +112,9 @@ def _static_fetcher() -> Any:
             def fetch(self, url, headers=None):
                 path = self._path_of(url)
                 if path is None:
-                    return super().fetch(url, headers)
+                    if str(url).lower().startswith('data:'):
+                        return super().fetch(url, headers)
+                    raise ValueError(f'{url} is not a data URI nor a static or media file of the project')
                 content_type = mimetypes.guess_type(path)[0] or 'application/octet-stream'
                 return URLFetcherResponse(url, open(path, 'rb'), {'Content-Type': content_type})
 
