@@ -18,7 +18,7 @@ _DEFAULTS = {
     'sheet_name': None, 'author': None, 'header_color': '#B4C7DC', 'title_color': '#729FCF', 'header_font_color': '#000000',
     'title_font_color': '#000000', 'total_color': '#E2E8F0', 'border': True,
     'date_format': 'dd-mm-yyyy', 'datetime_format': 'dd-mm-yyyy hh:mm AM/PM', 'freeze_header': False,
-    'autofilter': False, 'max_width': 60, 'margin': 2,
+    'autofilter': False, 'max_width': 60, 'margin': 2, 'constant_memory': False,
 }
 
 
@@ -143,6 +143,8 @@ class _Writer:
                  'font_color': self.options['header_font_color']}
         paths = [column.groups for column in columns]
         first_row, depth = self.row, max(len(path) for path in paths) + 1
+        if depth > 1 and self.options['constant_memory']:
+            raise ValueError('Grouped columns cannot be written with constant_memory')
         for level in range(depth):
             self.row, index = first_row + level, 0
             while index < len(columns):
@@ -257,7 +259,8 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     '#729FCF'), `total_color` ('#E2E8F0'; the shading of a `Total` row), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
     `freeze_header` (False; keeps the header of the first table in view), `autofilter` (False; filters on that header)
     `max_width` (60; the widest a fitted column gets) and `margin` (2; the characters a fitted column has
-    besides its widest content).
+    besides its widest content), `constant_memory` (False; keeps only the row being written in memory, for very large
+    files: give a `Table` a generator of rows. Columns with a `group` cannot be used with it).
     """
     import io
 
@@ -270,7 +273,8 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     settings['sheet_name'] = settings['sheet_name'] or title or Path(filename).stem
 
     output = io.BytesIO()
-    workbook = xlsxwriter.Workbook(output, {'in_memory': True, 'remove_timezone': True})
+    memory = 'constant_memory' if settings['constant_memory'] else 'in_memory'
+    workbook = xlsxwriter.Workbook(output, {memory: True, 'remove_timezone': True})
     properties = {key: value for key, value in (('title', title), ('author', settings['author'])) if value}
     if properties:
         workbook.set_properties(properties)

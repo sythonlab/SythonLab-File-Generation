@@ -166,3 +166,15 @@ def test_grouped_columns_get_their_titles_above_the_headings():
 def test_a_link_opens_its_address():
     cell = workbook(generate(Table([[Link('https://example.com/7', 7)]], [0])))['report']['A2']
     assert cell.value == '7' and cell.hyperlink.target == 'https://example.com/7'
+
+
+def test_constant_memory_writes_the_rows_of_a_generator():
+    rows = ((number, f'name {number}') for number in range(3))
+    sheet = workbook(generate(Table(rows, [0, 1]), constant_memory=True, freeze_header=True))['report']
+    assert values(sheet) == [['0', '1'], [0, 'name 0'], [1, 'name 1'], [2, 'name 2']]
+    assert sheet.freeze_panes == 'A2' and sheet.column_dimensions['B'].width > 7
+
+
+def test_constant_memory_does_not_take_grouped_columns():
+    with pytest.raises(ValueError):
+        generate(Table([[1]], [Column(0, 'n', group='Routes')]), constant_memory=True)

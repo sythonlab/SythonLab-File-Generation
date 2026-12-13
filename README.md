@@ -117,6 +117,8 @@ Column(lambda row: f"{row.first} {row.last}", "Full name")
 Column(2, "Total", align="right")        # the third item of a tuple
 ```
 
+In Excel, `constant_memory=True` writes very large tables row by row (give the `Table` a generator of rows).
+
 Columns of a text file are aligned by what is shown: wide characters take two places and accents none.
 
 ### Options of the text format
