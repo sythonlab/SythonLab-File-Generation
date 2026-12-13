@@ -11,8 +11,9 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 - **Excel** (`.xlsx`): sheets made of titles, tables and `Name: value` pairs, with typed cells (numbers, dates), formats and columns that fit their content.
 - **ZIP** (`.zip`): files of any other format, or yours, in folders, built in memory.
 - **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
-- **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant) and Word.
-  Each one installs on its own, so a project that only writes text files does not carry the others.
+- **Coming**: Word.
+
+Each format that needs a package installs on its own, so a project that only writes text files does not carry the others.
 
 ```bash
 pip install sythonlab-file-generation
@@ -296,7 +297,7 @@ internal address, a `file:` path) is refused, so the HTML of a page cannot make 
 ### Excel
 
 ```python
-FileGenerator(FileFormat.EXCEL, [
+DjangoFileGenerator(FileFormat.EXCEL, [       # FileGenerator without Django: .build(), .save(path)...
     Heading('Users'),
     Table(users, [Column('name', 'Name'), Column('total', 'Total', number_format='$#,##0.00'),
                   Column('created', 'Created', align='center')]),

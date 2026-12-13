@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sythonlab-file-generation"
 version = "0.1.0"
-description = "Sython Lab File Generation: build text files (and, step by step, JSON, ZIP, Excel, PDF and Word) from plain data structures or dataclasses, with the look of each tenant, in one call."
+description = "Sython Lab File Generation: build text, JSON, HTML, PDF, Excel, ZIP and vCard files from plain data structures or dataclasses, with the look of each tenant, in one call."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"

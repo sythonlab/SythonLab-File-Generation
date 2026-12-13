@@ -220,7 +220,7 @@ def test_a_cell_colors_its_text_and_heads_several_columns():
 
 
 def test_a_fixed_layout_keeps_its_widths_looks_pictures_and_formulas(tmp_path):
-    from PIL import Image as Picture
+    Picture = pytest.importorskip('PIL.Image')
 
     logo = tmp_path / 'logo.png'
     Picture.new('RGB', (10, 10)).save(logo)
