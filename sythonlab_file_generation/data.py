@@ -22,8 +22,6 @@ class Column:
         title: the heading, `key` when it is a name and none is given
         align: 'left' (default), 'right' or 'center'
         format: a function of the value that returns what to show, instead of the default text of the value
-        width: the width of the column in characters, for the formats that have one (Excel); it is fitted to what the
-            column holds when it is not given
         number_format: how a spreadsheet shows the number or date of the column ('$#,##0.00', 'dd-mm-yyyy'); the
             file decides when it is not given
     """
@@ -31,7 +29,6 @@ class Column:
     title: Optional[str] = None
     align: str = 'left'
     format: Optional[Callable[[Any], Any]] = None
-    width: Optional[float] = None
     number_format: Optional[str] = None
 
     def __post_init__(self):

@@ -18,7 +18,7 @@ _DEFAULTS = {
     'sheet_name': None, 'author': None, 'header_color': '#B4C7DC', 'title_color': '#729FCF', 'header_font_color': '#000000',
     'title_font_color': '#000000', 'border': True,
     'date_format': 'dd-mm-yyyy', 'datetime_format': 'dd-mm-yyyy hh:mm AM/PM', 'freeze_header': False,
-    'autofilter': False, 'max_width': 60,
+    'autofilter': False, 'max_width': 60, 'margin': 2,
 }
 
 
@@ -49,7 +49,6 @@ class _Writer:
         self.worksheet = None
         self.row = 0
         self.widths: Dict[int, float] = {}
-        self.fixed_widths: Dict[int, float] = {}
         self.first_table_done = False
 
     def format(self, **properties):
@@ -64,14 +63,14 @@ class _Writer:
         self.finish_sheet()
         self.worksheet = self.workbook.add_worksheet(_sheet_name(name, self.sheet_names))
         self.row = 0
-        self.widths, self.fixed_widths = {}, {}
+        self.widths = {}
         self.first_table_done = False
 
     def finish_sheet(self):
         if self.worksheet is None:
             return
-        for index in sorted(set(self.widths) | set(self.fixed_widths)):
-            width = self.fixed_widths.get(index, min(self.widths.get(index, 0) + 2, self.options['max_width']))
+        for index, longest in self.widths.items():
+            width = min(longest + self.options['margin'], self.options['max_width'])
             self.worksheet.set_column(index, index, max(width, 4))
 
     def grow(self, index: int, text: str):
@@ -126,9 +125,6 @@ class _Writer:
                     value = column.format(value)
                 self.write_cell(index, value, align=column.align, number_format=column.number_format)
             self.row += 1
-        for index, column in enumerate(columns):
-            if column.width is not None:
-                self.fixed_widths[index] = column.width
         if block.header and not self.first_table_done:
             if self.options['freeze_header']:
                 self.worksheet.freeze_panes(first_row + 1, 0)
@@ -192,7 +188,7 @@ class _Writer:
 def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: Dict[str, Any]) -> GeneratedFile:
     """
     The writer of the 'xlsx' format. A `Table` is a header row (bold, shaded and centered) and a row for each item; its
-    columns can set their `width` (fitted to the content when they do not) and `number_format`. A `Heading` is a row
+    columns can set their `number_format`; every column is as wide as its content (see `max_width` and `margin`). A `Heading` is a row
     with the text (level 1: bold and shaded, spanning the columns of the table that follows it). A `KeyValues` is the
     name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
@@ -201,7 +197,8 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and
     '#729FCF'), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
     `freeze_header` (False; keeps the header of the first table in view), `autofilter` (False; filters on that header)
-    and `max_width` (60; the widest a fitted column gets).
+    `max_width` (60; the widest a fitted column gets) and `margin` (2; the characters a fitted column has
+    besides its widest content).
     """
     import io
 

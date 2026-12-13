@@ -8,7 +8,7 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
 - **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
 - **PDF** (`.pdf`): pages from HTML with a header, footer, page numbers and watermark on every page, merging of PDFs.
-- **Excel** (`.xlsx`): sheets made of titles, tables and `Name: value` pairs, with typed cells (numbers, dates), column widths and formats.
+- **Excel** (`.xlsx`): sheets made of titles, tables and `Name: value` pairs, with typed cells (numbers, dates), formats and columns that fit their content.
 - **ZIP** (`.zip`): files of any other format, or yours, in folders, built in memory.
 - **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
 - **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant) and Word.
@@ -285,7 +285,7 @@ internal address, a `file:` path) is refused, so the HTML of a page cannot make 
 ```python
 FileGenerator(FileFormat.EXCEL, [
     Heading('Users'),
-    Table(users, [Column('name', 'Name', width=30), Column('total', 'Total', number_format='$#,##0.00'),
+    Table(users, [Column('name', 'Name'), Column('total', 'Total', number_format='$#,##0.00'),
                   Column('created', 'Created', align='center')]),
 ], filename='users', freeze_header=True).response()
 ```
@@ -295,7 +295,7 @@ A `Table` is a bold, shaded header row and a row for each item; numbers are writ
 1 `Heading` spans the columns of the table that follows it. `KeyValues` is the name and the value in two columns, `Lines`
 and `Text` a cell per line, `Blank` empty rows. `Sheet(name, content)` starts a sheet (a name Excel does not accept is
 cleaned and repeated ones are numbered); what comes before the first one goes in the sheet named `sheet_name`, the title or
-the name of the file. A column is as wide as its content (up to `max_width`) unless its `Column` gives a `width`. It
+the name of the file. Every column is as wide as its content (up to `max_width`), so there are no widths to set. It
 uses [XlsxWriter](https://xlsxwriter.readthedocs.io): `pip install "sythonlab-file-generation[excel]"`.
 
 | Option | Default | |
@@ -309,6 +309,7 @@ uses [XlsxWriter](https://xlsxwriter.readthedocs.io): `pip install "sythonlab-fi
 | `freeze_header` | `False` | keeps the header of the first table in view |
 | `autofilter` | `False` | filters on that header |
 | `max_width` | `60` | the widest a fitted column gets |
+| `margin` | `2` | the characters a fitted column has besides its widest content |
 
 ## The result: `GeneratedFile`
 

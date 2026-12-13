@@ -49,11 +49,10 @@ def test_a_text_that_looks_like_a_formula_stays_a_text():
     assert sheet['A2'].value == '=1+1' and sheet['A2'].data_type == 's'
 
 
-def test_column_format_alignment_and_width():
-    table = Table([{'a': 1}], [Column('a', 'A', align='center', width=40, format=lambda v: f'#{v}')])
+def test_column_format_and_alignment():
+    table = Table([{'a': 1}], [Column('a', 'A', align='center', format=lambda v: f'#{v}')])
     sheet = workbook(generate(table))['report']
     assert sheet['A2'].value == '#1' and sheet['A2'].alignment.horizontal == 'center'
-    assert abs(sheet.column_dimensions['A'].width - 40) < 1
 
 
 def test_columns_are_fitted_to_their_content():
@@ -119,3 +118,9 @@ def test_font_colors_of_headers_and_titles():
     sheet = workbook(generate([Heading('T'), Table([[1]], ['a'])], header_font_color='#FFFFFF',
                               title_font_color='#EEEEEE'))['report']
     assert sheet['A1'].font.color.rgb.endswith('EEEEEE') and sheet['A2'].font.color.rgb.endswith('FFFFFF')
+
+
+def test_margin_of_the_fitted_columns():
+    narrow = workbook(generate(Table([['x' * 10]], [Column(0, 'a')]), margin=0))['report']
+    wide = workbook(generate(Table([['x' * 10]], [Column(0, 'a')]), margin=6))['report']
+    assert abs(wide.column_dimensions['A'].width - narrow.column_dimensions['A'].width - 6) < 0.1
