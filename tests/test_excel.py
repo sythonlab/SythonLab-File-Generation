@@ -124,3 +124,8 @@ def test_margin_of_the_fitted_columns():
     narrow = workbook(generate(Table([['x' * 10]], [Column(0, 'a')]), margin=0))['report']
     wide = workbook(generate(Table([['x' * 10]], [Column(0, 'a')]), margin=6))['report']
     assert abs(wide.column_dimensions['A'].width - narrow.column_dimensions['A'].width - 6) < 0.1
+
+
+def test_a_text_with_line_breaks_wraps_in_its_cell():
+    sheet = workbook(generate(Table([['a\nb', 'c']], [0, 1])))['report']
+    assert sheet['A2'].alignment.wrap_text and not sheet['B2'].alignment.wrap_text

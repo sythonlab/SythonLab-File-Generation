@@ -107,6 +107,8 @@ class _Writer:
             self.grow(column, properties['num_format'])
         else:
             text = _text(value)
+            if '\n' in text:
+                properties['text_wrap'] = True
             sheet.write_string(row, column, text, self.format(**properties))
             self.grow(column, text)
 
@@ -192,7 +194,8 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     with the text (level 1: bold and shaded, spanning the columns of the table that follows it). A `KeyValues` is the
     name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
-    Numbers are written as numbers, dates as dates and the rest as texts (never as formulas), `None` and an empty text as an empty cell.
+    Numbers are written as numbers, dates as dates and the rest as texts (never as formulas; one with line breaks wraps
+    in its cell), `None` and an empty text as an empty cell.
 
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and
     '#729FCF'), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
