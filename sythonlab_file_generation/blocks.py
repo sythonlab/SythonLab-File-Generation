@@ -152,6 +152,26 @@ class Pdf:
 
 
 @dataclass
+class Total:
+    """
+    A row of totals under the `Table` before it (Excel): its values go under the columns of the table, in order (`None`
+    leaves a column empty), in bold and shaded, with the number format of each column.
+
+        Total([None, None, sum(amounts), sum(fees)])
+    """
+    values: Sequence[Any]
+
+
+@dataclass
+class Note:
+    """
+    A remark about the table before it (Excel): a wrapped text across the columns of that table, which does not widen
+    them.
+    """
+    text: Any
+
+
+@dataclass
 class Sheet:
     """
     A sheet of a workbook (Excel): its name and what goes in it. What is not inside a `Sheet` goes in the first one.
@@ -173,7 +193,7 @@ class Blank:
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, PageBreak,
-              Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, PageBreak,
-               Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, Total, Note,
+              PageBreak, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, Sheet, Total, Note,
+               PageBreak, Blank)

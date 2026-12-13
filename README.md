@@ -78,6 +78,8 @@ The blocks do not depend on the format: the same content can be a text, an Excel
 | `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
 | `Directory(path, name='')` | every file of a folder, for an archive (ZIP) |
 | `Sheet(name, content)` | a sheet of a workbook (Excel) with its content |
+| `Total(values)` | a row of totals under the columns of the table before it (Excel) |
+| `Note(text)` | a wrapped remark across the columns of the table before it (Excel) |
 | `Pdf(source, pages=None, rotate=0)` | a PDF that exists, merged where it is; `PageBreak()` starts a page |
 | `Entry(content, name=None)` | a file of an archive; the ZIP format is made only of these |
 | `Contact(name, ...)` | a contact card; the vCard format is made only of these |
@@ -304,6 +306,7 @@ uses [XlsxWriter](https://xlsxwriter.readthedocs.io): `pip install "sythonlab-fi
 | `author` | | the author in the properties of the file |
 | `header_color`, `title_color` | `#B4C7DC`, `#729FCF` | the shading of the headers and of the level 1 titles |
 | `header_font_color`, `title_font_color` | `#000000` | the color of their text |
+| `total_color` | `#E2E8F0` | the shading of a `Total` row |
 | `border` | `True` | a thin border on every cell |
 | `date_format`, `datetime_format` | `dd-mm-yyyy`, `dd-mm-yyyy hh:mm AM/PM` | how dates look when the `Column` says nothing |
 | `freeze_header` | `False` | keeps the header of the first table in view |

@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sythonlab_file_generation import (Blank, Column, Data, FileFormat, FileGenerator, Heading, KeyValues, Lines, Sheet,
-                                       Table, Text)
+                                       Table, Text, Total, Note)
 
 
 def generate(content, **options):
@@ -129,3 +129,25 @@ def test_margin_of_the_fitted_columns():
 def test_a_text_with_line_breaks_wraps_in_its_cell():
     sheet = workbook(generate(Table([['a\nb', 'c']], [0, 1])))['report']
     assert sheet['A2'].alignment.wrap_text and not sheet['B2'].alignment.wrap_text
+
+
+def test_a_total_row_goes_under_the_columns_of_the_table():
+    table = Table([[1, 2.5], [3, 4.5]], [Column(0, 'a'), Column(1, 'b', number_format='$#,##0.00')])
+    sheet = workbook(generate([table, Total([None, 7.0])], total_color='#FFFF00'))['report']
+    assert values(sheet)[-1] == [None, 7.0]
+    assert sheet['B4'].font.bold and sheet['B4'].number_format == '$#,##0.00'
+    assert sheet['B4'].fill.fgColor.rgb.endswith('FFFF00')
+
+
+def test_a_total_without_a_table_is_an_error():
+    with pytest.raises(ValueError):
+        generate(Total([1]))
+
+
+def test_a_note_spans_the_table_and_does_not_widen_it():
+    table = Table([['a', 'b', 'c']], [0, 1, 2])
+    sheet = workbook(generate([table, Note('n' * 200)]))['report']
+    assert [str(item) for item in sheet.merged_cells.ranges] == ['A3:C3']
+    assert sheet['A3'].alignment.wrap_text and sheet['A3'].font.italic
+    assert sheet.column_dimensions['A'].width < 10
+    assert sheet.row_dimensions[3].height > 15

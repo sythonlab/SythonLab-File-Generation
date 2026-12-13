@@ -5,7 +5,7 @@ from pathlib import Path
 from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .blocks import Blank, Heading, KeyValues, Lines, PageBreak, Sheet, Table, Text
+from .blocks import Blank, Heading, KeyValues, Lines, Note, PageBreak, Sheet, Table, Text, Total
 from .data import columns_of, pairs_of, value_of
 from .files import GeneratedFile
 from .formats import FileFormat
@@ -16,7 +16,7 @@ _MAX_TEXT = 32767          # the most characters a cell can hold
 _FORBIDDEN_SHEET_CHARS = re.compile(r'[\[\]:*?/\\]')
 _DEFAULTS = {
     'sheet_name': None, 'author': None, 'header_color': '#B4C7DC', 'title_color': '#729FCF', 'header_font_color': '#000000',
-    'title_font_color': '#000000', 'border': True,
+    'title_font_color': '#000000', 'total_color': '#E2E8F0', 'border': True,
     'date_format': 'dd-mm-yyyy', 'datetime_format': 'dd-mm-yyyy hh:mm AM/PM', 'freeze_header': False,
     'autofilter': False, 'max_width': 60, 'margin': 2,
 }
@@ -50,6 +50,7 @@ class _Writer:
         self.row = 0
         self.widths: Dict[int, float] = {}
         self.first_table_done = False
+        self.columns: list = []
 
     def format(self, **properties):
         key = tuple(sorted(properties.items()))
@@ -65,6 +66,7 @@ class _Writer:
         self.row = 0
         self.widths = {}
         self.first_table_done = False
+        self.columns = []
 
     def finish_sheet(self):
         if self.worksheet is None:
@@ -113,7 +115,7 @@ class _Writer:
             self.grow(column, text)
 
     def table(self, block: Table):
-        columns = columns_of(block.columns)
+        columns = self.columns = columns_of(block.columns)
         first_row = self.row
         if block.header:
             for index, column in enumerate(columns):
@@ -133,6 +135,26 @@ class _Writer:
             if self.options['autofilter']:
                 self.worksheet.autofilter(first_row, 0, max(self.row - 1, first_row), len(columns) - 1)
         self.first_table_done = True
+
+    def total(self, block: Total):
+        if not self.columns:
+            raise ValueError('A Total block goes under a Table')
+        for index, value in enumerate(block.values):
+            column = self.columns[index] if index < len(self.columns) else None
+            self.write_cell(index, value, align=column.align if column else 'left', bold=True,
+                            bg_color=self.options['total_color'], number_format=column.number_format if column else None)
+        self.row += 1
+
+    def note(self, block: Note):
+        width = max(len(self.columns), 2)
+        text = _text(block.text)
+        room = sum(min(self.widths.get(index, 0) + self.options['margin'], self.options['max_width'])
+                   for index in range(width))
+        lines = sum(len(line) // max(int(room), 1) + 1 for line in text.splitlines() or [''])
+        cell_format = self.workbook.add_format({'italic': True, 'text_wrap': True, 'valign': 'top'})
+        self.worksheet.merge_range(self.row, 0, self.row, width - 1, text, cell_format)
+        self.worksheet.set_row(self.row, 15 * lines)
+        self.row += 1
 
     def heading(self, block: Heading, width: int):
         main = block.level == 1
@@ -159,6 +181,10 @@ class _Writer:
                 self.heading(block, len(columns_of(following.columns)) if isinstance(following, Table) else 1)
             elif isinstance(block, Table):
                 self.table(block)
+            elif isinstance(block, Note):
+                self.note(block)
+            elif isinstance(block, Total):
+                self.total(block)
             elif isinstance(block, KeyValues):
                 for name, value in pairs_of(block.data):
                     if block.skip_empty and (value is None or value == ''):
@@ -192,13 +218,13 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     The writer of the 'xlsx' format. A `Table` is a header row (bold, shaded and centered) and a row for each item; its
     columns can set their `number_format`; every column is as wide as its content (see `max_width` and `margin`). A `Heading` is a row
     with the text (level 1: bold and shaded, spanning the columns of the table that follows it). A `KeyValues` is the
-    name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows. A `Sheet` starts a
+    name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows, `Total` a row of totals under the columns of the table before it, `Note` a wrapped remark across them. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
     Numbers are written as numbers, dates as dates and the rest as texts (never as formulas; one with line breaks wraps
     in its cell), `None` and an empty text as an empty cell.
 
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and
-    '#729FCF'), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
+    '#729FCF'), `total_color` ('#E2E8F0'; the shading of a `Total` row), `header_font_color` and `title_font_color` ('#000000'), `border` (True), `date_format` ('dd-mm-yyyy'), `datetime_format` ('dd-mm-yyyy hh:mm AM/PM'),
     `freeze_header` (False; keeps the header of the first table in view), `autofilter` (False; filters on that header)
     `max_width` (60; the widest a fitted column gets) and `margin` (2; the characters a fitted column has
     besides its widest content).
