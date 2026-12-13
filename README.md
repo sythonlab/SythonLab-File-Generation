@@ -7,9 +7,10 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 - **JSON Lines** (`.jsonl`): one JSON document per line, for records that are read or sent one by one.
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
 - **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
+- **PDF** (`.pdf`): pages from HTML with a header, footer, page numbers and watermark on every page, merging of PDFs.
 - **ZIP** (`.zip`): files of any other format, or yours, in folders, built in memory.
 - **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
-- **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant), PDF and Word.
+- **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant) and Word.
   Each one installs on its own, so a project that only writes text files does not carry the others.
 
 ```bash
@@ -64,7 +65,7 @@ Luis            9
 
 ### The content: blocks
 
-The blocks do not depend on the format: the same content will be an Excel sheet or a PDF table when those formats come.
+The blocks do not depend on the format: the same content will be an Excel sheet when that format comes.
 
 | Block | |
 |---|---|
@@ -75,6 +76,7 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
 | `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
 | `Directory(path, name='')` | every file of a folder, for an archive (ZIP) |
+| `Pdf(source, pages=None, rotate=0)` | a PDF that exists, merged where it is; `PageBreak()` starts a page |
 | `Entry(content, name=None)` | a file of an archive; the ZIP format is made only of these |
 | `Contact(name, ...)` | a contact card; the vCard format is made only of these |
 | `Data(value)` | a data structure written as it is, for the formats made of data (JSON); a text file cannot show it |
@@ -230,6 +232,50 @@ that still writes its files to disk.
 | `duplicates` | `'rename'` | a second `a.txt` is written as `a (2).txt`; `'error'` raises `ValueError` |
 | `allow_empty` | `False` | an archive with no files is a `ValueError`; `True` writes an empty one |
 
+### PDF
+
+```python
+FileGenerator(FileFormat.PDF, [Heading("Report"), Table(rows, columns)],
+              title="Report", page_size="A4", margin="28mm 15mm 22mm",
+              header="<b>Acme Travel</b>", footer="Page {page} of {pages}",
+              watermark=Watermark(text="DRAFT")).build()
+```
+
+The pages are made from HTML by [WeasyPrint](https://weasyprint.org) (modern CSS: flexbox, `@page`, web fonts) and
+put together with [pypdf](https://pypdf.readthedocs.io). Install it with `pip install "sythonlab-file-generation[pdf]"`;
+WeasyPrint needs Pango on the system (see its installation guide).
+
+What can be in the list:
+
+- The content blocks (`Heading`, `Text`, `Lines`, `KeyValues`, `Table`, `Blank`, `PageBreak`) become a document with a
+  neutral style; `Html` is your own markup (a `Template` of Django too), mixed with the others as a piece. **A whole HTML
+  document** (`<!DOCTYPE html>`...) can be the only block of its pages: then it is used as it is, with its own CSS and
+  its own `@page`.
+- `Pdf(source, pages=None, rotate=0)` puts a PDF that already exists where it is: bytes, a path, a `GeneratedFile`, a
+  `FileGenerator` or an open file. `pages='1-3,5'` (from 1; `'4-'` to the end) or a list of numbers keeps only those,
+  `rotate=90` turns them. This is how PDFs are **merged**: a list of `Pdf` blocks needs no HTML at all, and
+  `[Html(cover), Pdf(document), Pdf(annex)]` makes the cover and appends the rest. The bookmarks of the merged files are
+  kept.
+
+| Option | |
+|---|---|
+| `page_size`, `orientation` | `'A4'`, `'letter'`...; `'portrait'` or `'landscape'`. What you do not say is not changed: a document keeps its own `@page` |
+| `margin` | a CSS value (`'20mm 15mm'`) or numbers in millimetres (`10`, `(25, 15)`) |
+| `header`, `footer` | HTML on **every page**, at full width in the top and bottom margin (make the margin big enough). `{page}` and `{pages}` are the number of the page and the total |
+| `page_numbers` | `True` (`Page {page} of {pages}`) or your text, bottom right; instead of a footer |
+| `watermark` | `Watermark(text=..., image=..., opacity=0.15, angle=45, color=..., font_size=72, image_width='60%', behind=False)`; on **all the pages**, the merged ones included, following the size of each |
+| `metadata` | dict with `title`, `author`, `subject`, `keywords`, `creator`, `producer`; the title of the generator is the default |
+| `password`, `owner_password` | encrypts the file (AES-256); the first opens it, the second lets change it |
+| `css` | more CSS for the pages made from HTML |
+| `base_url`, `url_fetcher` | where the relative links go and the WeasyPrint fetcher that opens them |
+| `variant` | a WeasyPrint PDF variant (`'pdf/a-3b'`); not with merging, watermark, metadata or password, which rewrite the file |
+| `show_title` | writes the title on top of the pages made from blocks |
+
+The page numbers of a footer count the pages of one HTML document; the pages of a merged `Pdf` are not renumbered.
+
+With Django, the `{% static %}` and media files of the page are found by themselves (`STATIC_URL`, `MEDIA_URL` and the
+static finders), and `DjangoFileGenerator(...).response(Disposition.INLINE)` shows the PDF in the browser.
+
 ## The result: `GeneratedFile`
 
 ```python
@@ -283,7 +329,7 @@ Without Django: `file.content` and `file.content_type` are what any framework ne
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML`, `VCARD` and `ZIP`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML`, `VCARD`, `ZIP` and `PDF`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development

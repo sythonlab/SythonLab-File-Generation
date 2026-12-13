@@ -12,6 +12,7 @@ class FileFormat(enum.Enum):
     HTML = 'html'
     VCARD = 'vcf'
     ZIP = 'zip'
+    PDF = 'pdf'
 
     @property
     def extension(self) -> str:
@@ -27,6 +28,7 @@ _WRITERS: Dict[FileFormat, Tuple[str, str]] = {
     FileFormat.HTML: ('sythonlab_file_generation.html_format', 'write'),
     FileFormat.VCARD: ('sythonlab_file_generation.vcard_format', 'write'),
     FileFormat.ZIP: ('sythonlab_file_generation.zip_format', 'write'),
+    FileFormat.PDF: ('sythonlab_file_generation.pdf_format', 'write'),
 }
 
 

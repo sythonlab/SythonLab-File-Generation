@@ -13,9 +13,17 @@ TEMPLATES = {
     'csrf.html': '{{ request.path }}',
 }
 
+import tempfile
+from pathlib import Path
+
+ROOT = Path(tempfile.mkdtemp())
+(ROOT / 'assets').mkdir()
+(ROOT / 'media').mkdir()
+
 if not settings.configured:
     settings.configure(
-        LANGUAGE_CODE='es', USE_I18N=True,
+        LANGUAGE_CODE='es', USE_I18N=True, STATIC_URL='/static/', STATIC_ROOT=str(ROOT / 'static'),
+        STATICFILES_DIRS=[str(ROOT / 'assets')], MEDIA_URL='/media/', MEDIA_ROOT=str(ROOT / 'media'),
         TEMPLATES=[{'BACKEND': 'django.template.backends.django.DjangoTemplates',
                     'OPTIONS': {'loaders': [('django.template.loaders.locmem.Loader', TEMPLATES)]}}])
     django.setup()
@@ -132,3 +140,42 @@ def test_a_template_is_an_html_block_and_can_go_with_others():
     generator = DjangoFileGenerator(FileFormat.HTML, [Html('<h1>T</h1>'), template], filename='r')
     assert generator.build().text == '<h1>T</h1><p>x|en|Close</p>'
     assert repr(Template('csrf.html', language='en')) == "Template('csrf.html', language='en')"
+
+
+PNG = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89'
+       b'\x00\x00\x00\rIDATx\x9cc\xf8\xff\xff?\x00\x05\xfe\x02\xfe\xa7\x9a\xa0\xa0\x00\x00\x00\x00IEND\xaeB`\x82')
+
+
+def test_a_pdf_finds_the_static_and_media_files():
+    pytest.importorskip('weasyprint')
+    from sythonlab_file_generation.contrib.django import _static_fetcher
+    (ROOT / 'assets' / 'logo.png').write_bytes(PNG)
+    (ROOT / 'media' / 'photo.png').write_bytes(PNG)
+    fetcher = _static_fetcher()
+    for url in ('http://django.invalid/static/logo.png', 'http://django.invalid/media/photo.png'):
+        response = fetcher.fetch(url)
+        assert response.read() == PNG
+        assert response.headers['Content-Type'] == 'image/png'
+    for url in ('http://django.invalid/static/missing.png', 'http://django.invalid/media/missing.png'):
+        with pytest.raises(FileNotFoundError):
+            fetcher.fetch(url)
+
+
+def test_a_pdf_of_a_template_with_a_static_image():
+    pytest.importorskip('weasyprint')
+    pypdf = pytest.importorskip('pypdf')
+    import io
+    (ROOT / 'assets' / 'logo.png').write_bytes(PNG)
+    TEMPLATES['pdf.html'] = '{% load static %}<html><body><img src="{% static \'logo.png\' %}">{{ name }}</body></html>'
+    file = DjangoFileGenerator(FileFormat.PDF, Template('pdf.html', {'name': 'Ana'}), filename='ticket').build()
+    page = pypdf.PdfReader(io.BytesIO(file.content)).pages[0]
+    assert 'Ana' in page.extract_text()
+    assert len(list(page.images)) == 1
+
+
+def test_a_pdf_response():
+    pytest.importorskip('weasyprint')
+    response = DjangoFileGenerator(FileFormat.PDF, Lines(['x']), filename='doc').response(Disposition.INLINE)
+    assert response['Content-Type'] == 'application/pdf'
+    assert response['Content-Disposition'].startswith('inline')
+    assert b''.join(response.streaming_content).startswith(b'%PDF')

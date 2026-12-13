@@ -132,10 +132,35 @@ class Directory:
 
 
 @dataclass
+class Pdf:
+    """
+    A PDF that already exists, to put in a PDF file as it is, between the pages made from the other blocks (a document
+    to attach, a page to merge). `source` is the bytes, a path, a `GeneratedFile`, a `FileGenerator` (it is built) or
+    an open file.
+
+        Pdf('/srv/docs/passport.pdf')
+        Pdf(pdf_bytes, pages='1-3,5')        # only those pages (counted from 1; '4-' is from 4 to the end)
+        Pdf(pdf_bytes, rotate=90)            # turned clockwise (a multiple of 90)
+    """
+    source: Any
+    pages: Optional[Union[str, Sequence[int]]] = None
+    rotate: int = 0
+
+    def __post_init__(self):
+        if self.rotate % 90:
+            raise ValueError('rotate must be a multiple of 90 degrees')
+
+
+@dataclass
+class PageBreak:
+    """The text that follows starts on a new page (PDF)."""
+
+
+@dataclass
 class Blank:
     """Empty space: `count` lines."""
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, PageBreak, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Pdf, PageBreak, Blank)

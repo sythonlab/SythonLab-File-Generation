@@ -9,7 +9,7 @@ from .formats import FileFormat, file_format, writer_for
 
 
 _NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, '
-                'Directory, Blank) or texts, not {!r}')
+                'Directory, Pdf, PageBreak, Blank) or texts, not {!r}')
 
 
 class FileGenerator:

@@ -14,11 +14,21 @@ A page of a Django template as an HTML file, in the language you say:
         DjangoFileGenerator(FileFormat.HTML, Template('reports/export.html', {'object': obj}, language='en'),
                             filename='report').response()
 
+A PDF finds the `{% static %}` and media files of the page by itself (`STATIC_URL`, `MEDIA_URL`, the finders), so the
+HTML of a Django template needs nothing else:
+
+        DjangoFileGenerator(FileFormat.PDF, Template('billing/ticket.html', {'payment': payment}),
+                            filename='ticket', page_size='A4').response(Disposition.INLINE)
+
 Needs Django 3.2 or later (`pip install "sythonlab-file-generation[django]"`).
 """
 import enum
+import mimetypes
+import os
 from typing import Any, Mapping, Optional, Union
 
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.http import FileResponse
 from django.template.loader import render_to_string
 from django.utils import translation
@@ -63,12 +73,62 @@ class Template(Html):
         return f'Template({self.name!r}, language={self.language!r})'
 
 
+_PDF_BASE_URL = 'http://django.invalid/'
+_fetcher_class = None
+
+
+def _static_fetcher() -> Any:
+    """A WeasyPrint fetcher that opens the static and media files of the project from disk (made when first needed)."""
+    global _fetcher_class
+    if _fetcher_class is None:
+        from urllib.parse import unquote, urlparse
+        from weasyprint.urls import URLFetcher, URLFetcherResponse
+
+        class DjangoURLFetcher(URLFetcher):
+            """The files under STATIC_URL and MEDIA_URL are read from the disk; any other URL is fetched as usual."""
+
+            @staticmethod
+            def _path_of(url: str) -> Optional[str]:
+                """The file of the project a URL of the page stands for, None for any other URL."""
+                parsed = urlparse(url)
+                if parsed.netloc and parsed.netloc != urlparse(_PDF_BASE_URL).netloc:
+                    return None
+                path = unquote(parsed.path)
+                for prefix, root, use_finders in ((urlparse(settings.MEDIA_URL).path, settings.MEDIA_ROOT, False),
+                                                  (urlparse(settings.STATIC_URL).path, settings.STATIC_ROOT, True)):
+                    if not prefix or not path.startswith(prefix):
+                        continue
+                    relative = path[len(prefix):]
+                    found = finders.find(relative) if use_finders else None
+                    if isinstance(found, (list, tuple)):
+                        found = found[0] if found else None
+                    candidate = found or (os.path.join(str(root), relative) if root else None)
+                    if candidate and os.path.isfile(candidate):
+                        return candidate
+                    raise FileNotFoundError(f'{url} is not a file of the project')
+                return None
+
+            def fetch(self, url, headers=None):
+                path = self._path_of(url)
+                if path is None:
+                    return super().fetch(url, headers)
+                content_type = mimetypes.guess_type(path)[0] or 'application/octet-stream'
+                return URLFetcherResponse(url, open(path, 'rb'), {'Content-Type': content_type})
+
+        _fetcher_class = DjangoURLFetcher
+    return _fetcher_class()
+
+
 class DjangoFileGenerator(FileGenerator):
     """A `FileGenerator` with the Django response. Everything else is as in `FileGenerator`."""
 
     def _writer_options(self) -> dict:
-        """A JSON file writes the lazy translations (`gettext_lazy`) as their text."""
+        """A JSON file writes the lazy translations as text; a PDF finds the static and media files."""
         options = super()._writer_options()
+        if self.format is FileFormat.PDF:
+            options.setdefault('base_url', _PDF_BASE_URL)
+            if 'url_fetcher' not in options:
+                options['url_fetcher'] = _static_fetcher()
         if self.format is FileFormat.JSON:
             extra = options.get('default')
 
