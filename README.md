@@ -118,7 +118,8 @@ Column(2, "Total", align="right")        # the third item of a tuple
 ```
 
 In Excel, a `Cell(value, rows=2)` joins the cells below or to the right (`columns=`; give `None` in the covered ones),
-takes its own `number_format` and, with `highlight=True`, is shaded like a total.
+takes its own `number_format` and `font_color` and, with `highlight=True`, is shaded like a total. As the `title`
+of a `Column`, `Cell('Details', columns=3)` heads the next two too (give them `''` as title).
 
 In Excel, `constant_memory=True` writes very large tables row by row (give the `Table` a generator of rows).
 

@@ -206,3 +206,13 @@ def test_cells_reject_what_cannot_be_written(rows, options):
 
 def test_cell_shows_its_value_in_other_formats():
     assert str(Cell(3, rows=2)) == '3' and str(Cell(None)) == ''
+
+
+def test_a_cell_colors_its_text_and_heads_several_columns():
+    content = Table([(Cell('x', font_color='#C00000'), 2, 3)],
+                    [Column(0, Cell('Details', columns=3)), Column(1, ''), Column(2, '')])
+    sheet = load_workbook(FileGenerator(FileFormat.EXCEL, content, filename='f').to_buffer()).active
+
+    assert [str(item) for item in sheet.merged_cells.ranges] == ['A1:C1']
+    assert sheet['A1'].value == 'Details' and sheet['A1'].font.bold
+    assert sheet['A2'].font.color.rgb == 'FFC00000'

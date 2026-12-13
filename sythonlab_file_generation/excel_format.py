@@ -92,6 +92,7 @@ class _Writer:
             number_format = value.number_format or number_format
             if value.highlight:
                 bold, bg_color = True, self.options['total_color']
+            font_color = value.font_color or font_color
             value = value.value
         if (self.row, column) in self.covered:
             if value is not None and value != '':
@@ -191,7 +192,8 @@ class _Writer:
                                                    columns[index].heading, self.format(**style))
                         self.grow(index, columns[index].heading)
                     else:
-                        self.write_cell(index, columns[index].heading, **style)
+                        title = columns[index].title
+                        self.write_cell(index, title if isinstance(title, Cell) else columns[index].heading, **style)
                 index = end + 1
         self.row = first_row + depth
 

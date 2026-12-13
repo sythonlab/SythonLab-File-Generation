@@ -34,12 +34,16 @@ class Cell:
         rows, columns: how many cells it takes, down and to the right; the covered ones are given as None
         number_format: instead of the one of its column
         highlight: bold, with the shading of a `Total`
+        font_color: the color of its text ('#C00000')
+
+    As the title of a `Column` with `columns`, a heading spans the ones after it (give them '' as title).
     """
     value: Any = None
     rows: int = 1
     columns: int = 1
     number_format: Optional[str] = None
     highlight: bool = False
+    font_color: Optional[str] = None
 
     def __post_init__(self):
         if self.rows < 1 or self.columns < 1:
