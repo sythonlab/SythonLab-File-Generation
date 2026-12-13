@@ -103,10 +103,39 @@ class Contact:
 
 
 @dataclass
+class Entry:
+    """
+    A file inside an archive (ZIP). `content` is the bytes, a text, a `GeneratedFile`, a `FileGenerator` (it is built),
+    a path on disk or an open file. `name` is where it goes in the archive, with `/` for folders
+    (`'2026/report.txt'`); when it is not given the file brings its own (a generated file, a path or a named open
+    file), and it is needed for bytes and texts.
+
+        Entry(b'...', 'photos/ana.jpg')
+        Entry(FileGenerator(FileFormat.JSON, Data(data), filename='data'))      # data.json
+        Entry(Path('/srv/passports/ana.png'), 'passports/Ana.png')
+    """
+    content: Any
+    name: Optional[str] = None
+
+
+@dataclass
+class Directory:
+    """
+    Every file of a folder on disk (and of the folders inside it, empty ones left out), for an archive. They keep their
+    place under `name` ('' puts them at the top of the archive, the default).
+
+        Directory(tmpdir)                    # tmpdir/a.pdf -> a.pdf
+        Directory(tmpdir, 'itineraries')     # tmpdir/a.pdf -> itineraries/a.pdf
+    """
+    path: Any
+    name: str = ''
+
+
+@dataclass
 class Blank:
     """Empty space: `count` lines."""
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Entry, Directory, Blank)

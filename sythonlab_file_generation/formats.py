@@ -11,6 +11,7 @@ class FileFormat(enum.Enum):
     JSONL = 'jsonl'
     HTML = 'html'
     VCARD = 'vcf'
+    ZIP = 'zip'
 
     @property
     def extension(self) -> str:
@@ -25,6 +26,7 @@ _WRITERS: Dict[FileFormat, Tuple[str, str]] = {
     FileFormat.JSONL: ('sythonlab_file_generation.jsonl_format', 'write'),
     FileFormat.HTML: ('sythonlab_file_generation.html_format', 'write'),
     FileFormat.VCARD: ('sythonlab_file_generation.vcard_format', 'write'),
+    FileFormat.ZIP: ('sythonlab_file_generation.zip_format', 'write'),
 }
 
 

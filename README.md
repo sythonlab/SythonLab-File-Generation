@@ -7,8 +7,9 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 - **JSON Lines** (`.jsonl`): one JSON document per line, for records that are read or sent one by one.
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
 - **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
+- **ZIP** (`.zip`): files of any other format, or yours, in folders, built in memory.
 - **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
-- **Coming, one format at a time**: ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
+- **Coming, one format at a time**: Excel (with the colors and cell formats of each tenant), PDF and Word.
   Each one installs on its own, so a project that only writes text files does not carry the others.
 
 ```bash
@@ -71,6 +72,8 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `KeyValues(data, separator=": ", align=False, skip_empty=False)` | a `Name: value` for each pair of a mapping, a dataclass instance or a list of (name, value) |
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
 | `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
+| `Directory(path, name='')` | every file of a folder, for an archive (ZIP) |
+| `Entry(content, name=None)` | a file of an archive; the ZIP format is made only of these |
 | `Contact(name, ...)` | a contact card; the vCard format is made only of these |
 | `Data(value)` | a data structure written as it is, for the formats made of data (JSON); a text file cannot show it |
 | `Blank(count=1)` | empty lines |
@@ -201,6 +204,30 @@ a JPEG, PNG or GIF (anything else is a `ValueError`). The text values are escape
 without cutting a character, and end in CRLF, as the standard asks. It takes no options, and any block that is not a
 `Contact` is a `TypeError`.
 
+### ZIP
+
+```python
+FileGenerator(FileFormat.ZIP, [
+    Entry(FileGenerator(FileFormat.TXT, KeyValues(details), filename="details")),   # details.txt
+    Entry(photo_bytes, "photos/ana.jpg"),
+    Entry(Path("/srv/passports/ana.png"), "passports/Ana.png"),
+], filename="passenger").build()
+```
+
+Each `Entry` is a file of the archive: its `content` is bytes, a text, a `GeneratedFile`, a `FileGenerator` (it is built),
+a path or an open file, and its `name` is where it goes (`/` makes folders). Without a `name` the file brings its own
+(a generated file, a path or a named open file); bytes and texts need one. Names are made safe (no absolute paths, no
+reserved characters) and a name that goes up (`..`) is a `ValueError`. No file is written to disk: everything is built
+in memory. A `Directory(path)` adds every file of a folder, keeping its tree (under `name` when you give one), for code
+that still writes its files to disk.
+
+| Option | Default | |
+|---|---|---|
+| `compression` | `'deflated'` | `'stored'` for files that are already compressed (images, PDFs) |
+| `compresslevel` | `None` | 0-9 for `'deflated'` |
+| `duplicates` | `'rename'` | a second `a.txt` is written as `a (2).txt`; `'error'` raises `ValueError` |
+| `allow_empty` | `False` | an archive with no files is a `ValueError`; `True` writes an empty one |
+
 ## The result: `GeneratedFile`
 
 ```python
@@ -254,7 +281,7 @@ Without Django: `file.content` and `file.content_type` are what any framework ne
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML` and `VCARD`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML`, `VCARD` and `ZIP`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development
