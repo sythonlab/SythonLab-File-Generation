@@ -6,7 +6,7 @@ import pytest
 from openpyxl import load_workbook
 
 from sythonlab_file_generation import (Blank, Column, Data, FileFormat, FileGenerator, Heading, KeyValues, Lines, Sheet,
-                                       Table, Text, Total, Note, Link)
+                                       Table, Text, Total, Note, Link, Cell)
 
 
 def generate(content, **options):
@@ -178,3 +178,31 @@ def test_constant_memory_writes_the_rows_of_a_generator():
 def test_constant_memory_does_not_take_grouped_columns():
     with pytest.raises(ValueError):
         generate(Table([[1]], [Column(0, 'n', group='Routes')]), constant_memory=True)
+
+
+def test_cells_span_and_have_their_own_look():
+    content = Table([
+        (Cell('Ana', rows=2), 1, Cell(2, number_format='0')),
+        (None, Cell(Link('https://example.com', 'two'), columns=2), None),
+        (Cell(5, highlight=True), None, None),
+    ], [Column(0, 'name'), Column(1, 'amount', number_format='$#,##0.00'), Column(2, 'count', number_format='0.00')])
+    sheet = load_workbook(FileGenerator(FileFormat.EXCEL, content, filename='f').to_buffer()).active
+
+    assert sorted(str(item) for item in sheet.merged_cells.ranges) == ['A2:A3', 'B3:C3']
+    assert sheet['A2'].value == 'Ana'
+    assert sheet['C2'].number_format == '0'
+    assert sheet['B3'].value == 'two' and sheet['B3'].hyperlink.target == 'https://example.com'
+    assert sheet['A4'].font.bold and sheet['A4'].fill.fgColor.rgb == 'FFE2E8F0'
+
+
+@pytest.mark.parametrize('rows, options', [
+    ([(Cell('a', rows=2),), ('b',)], {}),
+    ([(Cell('a', rows=2),)], {'constant_memory': True}),
+])
+def test_cells_reject_what_cannot_be_written(rows, options):
+    with pytest.raises(ValueError):
+        FileGenerator(FileFormat.EXCEL, Table(rows, [Column(0, 'x')]), filename='f', **options).to_buffer()
+
+
+def test_cell_shows_its_value_in_other_formats():
+    assert str(Cell(3, rows=2)) == '3' and str(Cell(None)) == ''

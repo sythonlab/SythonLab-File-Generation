@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .blocks import Blank, Heading, KeyValues, Lines, Note, PageBreak, Sheet, Table, Text, Total
-from .data import Link, columns_of, pairs_of, value_of
+from .data import Cell, Link, columns_of, pairs_of, value_of
 from .files import GeneratedFile
 from .formats import FileFormat
 from .generator import FileGenerator
@@ -51,6 +51,7 @@ class _Writer:
         self.widths: Dict[int, float] = {}
         self.first_table_done = False
         self.columns: list = []
+        self.covered: set = set()
 
     def format(self, **properties):
         key = tuple(sorted(properties.items()))
@@ -67,6 +68,7 @@ class _Writer:
         self.widths = {}
         self.first_table_done = False
         self.columns = []
+        self.covered = set()
 
     def finish_sheet(self):
         if self.worksheet is None:
@@ -75,13 +77,26 @@ class _Writer:
             width = min(longest + self.options['margin'], self.options['max_width'])
             self.worksheet.set_column(index, index, max(width, 4))
 
-    def grow(self, index: int, text: str):
+    def grow(self, index: int, text: str, columns: int = 1):
+        if columns > 1:
+            return
         longest = max((len(line) for line in text.splitlines()), default=0)
         self.widths[index] = max(self.widths.get(index, 0), longest)
 
     def write_cell(self, column: int, value: Any, *, align: str = 'left', number_format: Optional[str] = None,
                    bold: bool = False, bg_color: Optional[str] = None, font_color: Optional[str] = None,
                    wrap: bool = False):
+        span = (1, 1)
+        if isinstance(value, Cell):
+            span = (value.rows, value.columns)
+            number_format = value.number_format or number_format
+            if value.highlight:
+                bold, bg_color = True, self.options['total_color']
+            value = value.value
+        if (self.row, column) in self.covered:
+            if value is not None and value != '':
+                raise ValueError(f'{value!r} is under a Cell that spans over it: give None there')
+            return
         properties: Dict[str, Any] = {'align': align}
         if bold:
             properties['bold'] = True
@@ -92,31 +107,44 @@ class _Writer:
         if wrap:
             properties['text_wrap'] = True
         sheet, row = self.worksheet, self.row
+        merged = span != (1, 1)
+        if merged:
+            self.merge(column, span, self.format(**properties))
         if isinstance(value, Link):
             properties.update(font_color='#0563C1', underline=1)
             sheet.write_url(row, column, value.url, self.format(**properties), _text(value))
-            self.grow(column, _text(value))
+            self.grow(column, _text(value), span[1])
         elif value is None or value == '':
-            sheet.write_blank(row, column, None, self.format(**properties))
+            if not merged:
+                sheet.write_blank(row, column, None, self.format(**properties))
         elif isinstance(value, bool):
             sheet.write_boolean(row, column, value, self.format(**properties))
         elif isinstance(value, (int, float, Decimal)) and value == value and value not in (float('inf'), float('-inf')):
             if number_format:
                 properties['num_format'] = number_format
             sheet.write_number(row, column, float(value), self.format(**properties))
-            self.grow(column, f'{value:,.2f}' if number_format and '.' in number_format else str(value))
+            self.grow(column, f'{value:,.2f}' if number_format and '.' in number_format else str(value), span[1])
         elif isinstance(value, (datetime.datetime, datetime.date, datetime.time)):
             default = self.options['datetime_format'] if isinstance(value, datetime.datetime) else \
                 self.options['date_format'] if isinstance(value, datetime.date) else 'hh:mm AM/PM'
             properties['num_format'] = number_format or default
             sheet.write_datetime(row, column, value, self.format(**properties))
-            self.grow(column, properties['num_format'])
+            self.grow(column, properties['num_format'], span[1])
         else:
             text = _text(value)
             if '\n' in text:
                 properties['text_wrap'] = True
             sheet.write_string(row, column, text, self.format(**properties))
-            self.grow(column, text)
+            self.grow(column, text, span[1])
+
+    def merge(self, column: int, span: Tuple[int, int], cell_format: Any):
+        """Joins the cells from the current one; its value is written afterwards in the first one."""
+        if self.options['constant_memory']:
+            raise ValueError('A Cell cannot span several cells with constant_memory')
+        rows, columns = span
+        self.worksheet.merge_range(self.row, column, self.row + rows - 1, column + columns - 1, '', cell_format)
+        self.covered.update((self.row + row, column + index) for row in range(rows) for index in range(columns)
+                            if row or index)
 
     def table(self, block: Table):
         columns = self.columns = columns_of(block.columns)
@@ -252,7 +280,7 @@ def write(blocks: Iterable[Any], title: Optional[str], filename: str, options: D
     name and the value in two columns, `Lines` and `Text` a cell for each line, `Blank` empty rows, `Total` a row of totals under the columns of the table before it, `Note` a wrapped remark across them. A `Sheet` starts a
     sheet with its name; what comes before the first one goes in a sheet named `sheet_name` (the title, or the name of the file, by default).
     Numbers are written as numbers, dates as dates and the rest as texts (never as formulas; one with line breaks wraps
-    in its cell), `None` and an empty text as an empty cell, a `Link` as a link. Columns with a `group` have its titles
+    in its cell), `None` and an empty text as an empty cell, a `Link` as a link, a `Cell` with its span and look. Columns with a `group` have its titles
     above their heading.
 
     Options: `sheet_name`, `author` (of the properties of the file), `header_color` and `title_color` ('#B4C7DC' and

@@ -21,6 +21,35 @@ class Link:
 
 
 @dataclass(frozen=True)
+class Cell:
+    """
+    A value of a table with its own look in a spreadsheet; the other formats show its value.
+
+        Cell('Ana Pérez', rows=2)                # shares its cell with the row below, which gives None there
+        Cell(12, number_format='0')             # not the number format of its column
+        Cell(980, highlight=True)               # bold and shaded like a total
+
+    Args:
+        value: what it shows, a `Link` included
+        rows, columns: how many cells it takes, down and to the right; the covered ones are given as None
+        number_format: instead of the one of its column
+        highlight: bold, with the shading of a `Total`
+    """
+    value: Any = None
+    rows: int = 1
+    columns: int = 1
+    number_format: Optional[str] = None
+    highlight: bool = False
+
+    def __post_init__(self):
+        if self.rows < 1 or self.columns < 1:
+            raise ValueError('A Cell takes at least one row and one column')
+
+    def __str__(self) -> str:
+        return '' if self.value is None else str(self.value)
+
+
+@dataclass(frozen=True)
 class Column:
     """
     A column of a table: where its value comes from and how it is shown. The formats that have columns (text, and

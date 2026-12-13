@@ -117,6 +117,9 @@ Column(lambda row: f"{row.first} {row.last}", "Full name")
 Column(2, "Total", align="right")        # the third item of a tuple
 ```
 
+In Excel, a `Cell(value, rows=2)` joins the cells below or to the right (`columns=`; give `None` in the covered ones),
+takes its own `number_format` and, with `highlight=True`, is shaded like a total.
+
 In Excel, `constant_memory=True` writes very large tables row by row (give the `Table` a generator of rows).
 
 Columns of a text file are aligned by what is shown: wide characters take two places and accents none.

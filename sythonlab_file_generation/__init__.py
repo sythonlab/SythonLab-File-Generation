@@ -3,7 +3,7 @@ from importlib import metadata
 
 from .blocks import (Blank, Contact, Data, Directory, Entry, Heading, Html, KeyValues, Lines, Note, PageBreak, Pdf, Sheet,
                      Table, Text, Total)
-from .data import Column, Link
+from .data import Cell, Column, Link
 from .files import GeneratedFile, safe_filename
 from .formats import FileFormat
 from .generator import FileGenerator
@@ -14,6 +14,6 @@ try:
 except metadata.PackageNotFoundError:  # running from a checkout that is not installed
     __version__ = '0.0.0'
 
-__all__ = ['Blank', 'Column', 'Contact', 'Data', 'Directory', 'Entry', 'FileFormat', 'FileGenerator', 'GeneratedFile',
+__all__ = ['Blank', 'Cell', 'Column', 'Contact', 'Data', 'Directory', 'Entry', 'FileFormat', 'FileGenerator', 'GeneratedFile',
            'Heading', 'Html', 'KeyValues', 'Lines', 'Link', 'Note', 'PageBreak', 'Pdf', 'Sheet', 'Table', 'Text', 'Total', 'Watermark',
            'safe_filename']
