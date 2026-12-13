@@ -8,8 +8,8 @@ from .files import GeneratedFile, safe_filename
 from .formats import FileFormat, file_format, writer_for
 
 
-_NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Html, Blank) or texts, '
-                'not {!r}')
+_NOT_CONTENT = ('The content is made of blocks (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Blank) '
+                'or texts, not {!r}')
 
 
 class FileGenerator:

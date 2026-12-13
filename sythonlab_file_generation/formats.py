@@ -8,7 +8,9 @@ class FileFormat(enum.Enum):
     """A format of file: its value is the name used to ask for it (`FileGenerator('txt')`)."""
     TXT = 'txt'
     JSON = 'json'
+    JSONL = 'jsonl'
     HTML = 'html'
+    VCARD = 'vcf'
 
     @property
     def extension(self) -> str:
@@ -20,7 +22,9 @@ class FileFormat(enum.Enum):
 _WRITERS: Dict[FileFormat, Tuple[str, str]] = {
     FileFormat.TXT: ('sythonlab_file_generation.txt', 'write'),
     FileFormat.JSON: ('sythonlab_file_generation.json_format', 'write'),
+    FileFormat.JSONL: ('sythonlab_file_generation.jsonl_format', 'write'),
     FileFormat.HTML: ('sythonlab_file_generation.html_format', 'write'),
+    FileFormat.VCARD: ('sythonlab_file_generation.vcard_format', 'write'),
 }
 
 

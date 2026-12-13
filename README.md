@@ -4,8 +4,10 @@ Files built from the data you already have. You tell a `FileGenerator` the **for
 **content**; it writes the file. Your code decides *what* goes in the file, the library decides *how* it is written.
 
 - **Text** (`.txt`): lines, `Name: value` blocks and aligned tables, with the encoding, BOM and line breaks you need.
+- **JSON Lines** (`.jsonl`): one JSON document per line, for records that are read or sent one by one.
 - **JSON** (`.json`): a data structure (dicts, lists, dataclasses, decimals, dates...) or the content blocks as data.
 - **HTML** (`.html`): the markup you already have (a whole document), or a Django template rendered in the language you say.
+- **vCard** (`.vcf`): contact cards from `Contact` blocks (name, emails, phones, organization, photo...).
 - **Coming, one format at a time**: ZIP, Excel (with the colors and cell formats of each tenant), PDF and Word.
   Each one installs on its own, so a project that only writes text files does not carry the others.
 
@@ -69,6 +71,7 @@ The blocks do not depend on the format: the same content will be an Excel sheet 
 | `KeyValues(data, separator=": ", align=False, skip_empty=False)` | a `Name: value` for each pair of a mapping, a dataclass instance or a list of (name, value) |
 | `Table(rows, columns, header=True)` | rows under the titles of the columns |
 | `Html(markup)` | HTML that is already made, written as it is; the HTML format is made only of these |
+| `Contact(name, ...)` | a contact card; the vCard format is made only of these |
 | `Data(value)` | a data structure written as it is, for the formats made of data (JSON); a text file cannot show it |
 | `Blank(count=1)` | empty lines |
 
@@ -151,6 +154,26 @@ it (and raises `TypeError` for what it does not know, so the built-in conversion
 
 `NaN` and infinity are an error: they are not valid JSON.
 
+### JSON Lines
+
+```python
+FileGenerator(FileFormat.JSONL, Data([{"a": 1}, {"b": Decimal("2.50")}]), filename="lines").build()
+# {"a":1}
+# {"b":"2.50"}
+```
+
+One JSON document per line (`.jsonl`, `application/x-ndjson`). The items of a `Data` list, the rows of a `Table` and the
+lines of a `Lines` are one line each; a `KeyValues`, a `Text` or a `Data` that is not a list is one line. Several blocks
+are written one after the other; `Heading` and `Blank` are left out. An empty list is an empty file. The values are
+converted as in JSON, and a record is always written on a single line (compact separators).
+
+| Option | Default | |
+|---|---|---|
+| `ensure_ascii` | `False` | |
+| `sort_keys` | `False` | |
+| `trailing_newline` | `True` | the usual end of a JSON Lines file |
+| `default` | `None` | as in JSON |
+
 ### HTML
 
 ```python
@@ -161,6 +184,22 @@ The `Html` blocks are written one after the other, as they are: the library does
 document is one block), and anything with a `__str__` works, like the safe strings of a template engine. Another kind
 of block is a `TypeError`. The only option is `encoding` (`"utf-8"`); the document says its own charset, so it has to
 match it. The content type is `text/html; charset=...`.
+
+### vCard
+
+```python
+FileGenerator(FileFormat.VCARD, Contact("Ana Pérez", emails=[("ana@example.com", "WORK")],
+                                        phones=[("+1 555 0100", ("WORK", "VOICE"))], organization="Acme",
+                                        photo=photo_bytes), filename="ana").build()
+```
+
+A contact card (`.vcf`, vCard 3.0, `text/vcard; charset=utf-8`) that phones and mail clients import. Each `Contact` is a
+card, so several make an address book. `name` is the name to show; `given` and `family` are its parts (when neither is
+given, the first word is the given name and the rest the family name). Emails, phones and urls are texts or
+`(value, type)` pairs, where the type is a text or a tuple of them (`"WORK"`, `("WORK", "VOICE")`). `photo` is the bytes of
+a JPEG, PNG or GIF (anything else is a `ValueError`). The text values are escaped and the lines are folded at 75 octets
+without cutting a character, and end in CRLF, as the standard asks. It takes no options, and any block that is not a
+`Contact` is a `TypeError`.
 
 ## The result: `GeneratedFile`
 
@@ -215,7 +254,7 @@ Without Django: `file.content` and `file.content_type` are what any framework ne
 
 ## The formats
 
-`FileFormat` has the formats the library can generate (today `TXT`, `JSON` and `HTML`); the generator also takes their names
+`FileFormat` has the formats the library can generate (today `TXT`, `JSON`, `JSONL`, `HTML` and `VCARD`); the generator also takes their names
 (`"txt"`), but the enum is what an editor completes and a typo cannot get past.
 
 ## Development

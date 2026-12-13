@@ -1,6 +1,6 @@
 """The content of a file, in pieces that do not depend on the format: each format knows how to write them."""
 from dataclasses import dataclass, field
-from typing import Any, Iterable, Optional, Union
+from typing import Any, Iterable, Optional, Sequence, Union
 
 from .data import Column
 
@@ -79,10 +79,34 @@ class Html:
 
 
 @dataclass
+class Contact:
+    """
+    A person or company for a contact card (vCard). Emails, phones and urls are texts, or `(value, type)` pairs where
+    the type is a text like 'WORK' or a tuple of them (`('+1 555 0100', ('WORK', 'VOICE'))`).
+
+        Contact('Ana Pérez', given='Ana', family='Pérez', emails=[('ana@example.com', 'WORK')],
+                organization='Acme', photo=open('ana.jpg', 'rb').read())
+
+    `name` is the name to show; `given` and `family` are the parts of it (taken from `name` when they are not given:
+    the first word is the given name and the rest the family name). `photo` is the bytes of a JPEG, PNG or GIF.
+    """
+    name: str
+    given: Optional[str] = None
+    family: Optional[str] = None
+    emails: Sequence[Any] = ()
+    phones: Sequence[Any] = ()
+    urls: Sequence[Any] = ()
+    organization: Optional[str] = None
+    job_title: Optional[str] = None
+    note: Optional[str] = None
+    photo: Optional[bytes] = None
+
+
+@dataclass
 class Blank:
     """Empty space: `count` lines."""
     count: int = 1
 
 
-Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Blank]
-BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Blank)
+Block = Union[Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Blank]
+BLOCK_TYPES = (Heading, Text, Lines, KeyValues, Table, Data, Html, Contact, Blank)
